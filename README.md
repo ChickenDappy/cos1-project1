@@ -22,7 +22,10 @@ Each week I will summarize my milestone activity and progress by writing a stand
 
 ### Week 1
 
-
+⚙️ Overview This past week, I finalized my project concept (Tactical Fleet Command), set up my public GitHub repository and Project board, and built the Milestone 1 foundation in Visual Studio on my dev branch. I created cleanly separated .h and .cpp files for my four core classes (WeaponSystem, Ship, SectorGrid, and GameManager), implemented a 10x10 2D std::vector ASCII grid renderer, and built a persistent main menu with std::getline and try/catch input validation. 
+🌵 Challenges My main challenges were keeping the project scope realistic for a four-week timeline and adjusting to strict input validation without relying on cin.ignore() or cin.clear(). I addressed the scope issue by breaking all four milestones into small, manageable GitHub Issues upfront so I can stay focused on one step at a time. For validation, I built a reusable GetValidatedInt() function using std::getline and std::stoi inside a try/catch block and tested it against letters, empty entries, and out-of-range numbers. 
+🏆 Accomplishments I leveled up my project planning and multi-file C++ architecture. Instead of diving straight into code and letting main.cpp get messy, I mapped out clear class responsibilities, maintained a steady commit history on my dev branch, and ended Week 1 with a compiling, navigable console application that safely manages dynamic Ship* pointers in its destructor. 
+🔮 Next Steps Next week (Milestone 2), I will prioritize building the core gameplay loop: * Implementing the Player Turn (selecting ships, moving within range, and blocking movement into asteroids or occupied tiles). * Wiring up WeaponSystem combat (checking firing range, applying damage to shields before hull HP, and removing destroyed ships). * Building basic Enemy AI and win/loss detection so a full skirmish can be played from start to finish.
 ### Week 2
 
 My next stand up will go here...
