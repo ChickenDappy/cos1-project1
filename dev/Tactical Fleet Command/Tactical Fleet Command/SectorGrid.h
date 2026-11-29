@@ -1,7 +1,8 @@
 #pragma once
 #include <vector>
 
-class SectorGrid {
+class SectorGrid 
+{
 private:
     int width;
     int height;

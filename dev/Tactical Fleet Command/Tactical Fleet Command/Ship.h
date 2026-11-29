@@ -2,7 +2,8 @@
 #include <string>
 #include "WeaponSystem.h"
 
-class Ship {
+class Ship 
+{
 protected:
     std::string name;
     bool isPlayer;

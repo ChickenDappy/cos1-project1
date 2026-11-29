@@ -1,6 +1,9 @@
 #include <iostream>
+#include "GameManager.h"
 
 int main()
 {
-    std::cout << "Hello World!\n";
+    GameManager game;
+    game.Run();
+    return 0;
 }

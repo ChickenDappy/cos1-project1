@@ -139,12 +139,14 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="GameManager.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="SectorGrid.cpp" />
     <ClCompile Include="Ship.cpp" />
     <ClCompile Include="WeaponSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="GameManager.h" />
     <ClInclude Include="SectorGrid.h" />
     <ClInclude Include="Ship.h" />
     <ClInclude Include="WeaponSystem.h" />

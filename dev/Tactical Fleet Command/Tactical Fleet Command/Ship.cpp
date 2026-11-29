@@ -15,16 +15,20 @@ int Ship::GetMoveRange() const { return moveRange; }
 char Ship::GetSymbol() const { return symbol; }
 bool Ship::IsDestroyed() const { return hullHP <= 0; }
 
-void Ship::SetPosition(int newX, int newY) {
+void Ship::SetPosition(int newX, int newY) 
+{
     x = newX;
     y = newY;
 }
 
-void Ship::TakeDamage(int amount) {
-    if (shields >= amount) {
+void Ship::TakeDamage(int amount) 
+{
+    if (shields >= amount) 
+    {
         shields -= amount;
     }
-    else {
+    else 
+    {
         int remaining = amount - shields;
         shields = 0;
         hullHP -= remaining;
