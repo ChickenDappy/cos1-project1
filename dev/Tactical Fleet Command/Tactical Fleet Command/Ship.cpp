@@ -1,0 +1,33 @@
+#include "Ship.h"
+
+Ship::Ship(const std::string& shipName, bool playerControlled, int startX, int startY,
+    int hp, int shieldVal, int move, char sym, const WeaponSystem& wpn)
+    : name(shipName), isPlayer(playerControlled), x(startX), y(startY),
+    hullHP(hp), shields(shieldVal), moveRange(move), symbol(sym), weapon(wpn) {}
+
+std::string Ship::GetName() const { return name; }
+bool Ship::IsPlayer() const { return isPlayer; }
+int Ship::GetX() const { return x; }
+int Ship::GetY() const { return y; }
+int Ship::GetHullHP() const { return hullHP; }
+int Ship::GetShields() const { return shields; }
+int Ship::GetMoveRange() const { return moveRange; }
+char Ship::GetSymbol() const { return symbol; }
+bool Ship::IsDestroyed() const { return hullHP <= 0; }
+
+void Ship::SetPosition(int newX, int newY) {
+    x = newX;
+    y = newY;
+}
+
+void Ship::TakeDamage(int amount) {
+    if (shields >= amount) {
+        shields -= amount;
+    }
+    else {
+        int remaining = amount - shields;
+        shields = 0;
+        hullHP -= remaining;
+        if (hullHP < 0) hullHP = 0;
+    }
+}
