@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Tactical Fleet Command/Tactical Fleet Command.vcxproj" />
+  <Project Path="Tactical Fleet Command/Tactical Fleet Command.vcxproj" Id="8ab89ee8-4fdb-4df7-a313-59b78eca2e0e" />
 </Solution>
