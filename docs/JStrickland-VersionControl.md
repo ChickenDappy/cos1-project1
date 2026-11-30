@@ -94,19 +94,15 @@ In a Visual Studio C++ project, you should ignore the `.vs/`, `x64/`, `Debug/`, 
 
 Replace the example references below with your own links and recommended resources. It is acceptable to provide multiple links for a single topic and to use material provided to you in this class. You are encouraged to link to your own independent research as well.
 
-[ Research Summary: What resource(s) did you find most helpful this past week and why? ]
+The official Git Book (`git-scm.com`) and GitHub Docs were the most helpful resources this week because they explain both the exact command syntax and the reasoning behind workflows like `.gitignore` and HTTPS authentication in a clear, searchable format.
 
-**Terminal Commands**  
-[Site Address](https://www.someaddress.com/full/url/)
-
-**Three Types of Version Control**  
-[Site Address](https://www.someaddress.com/full/url/)
-
-**Git Commands**  
-[Site Address](https://www.someaddress.com/full/url/)
-
-**Connecting to GitHub using Terminal**  
-[Site Address](https://www.someaddress.com/full/url/)
-
-**Using .gitignore and Why it's Important**  
-[Site Address](https://www.someaddress.com/full/url/)
+**Terminal Commands**
+[GNU Bash / Command Line Reference (SS64)](https://ss64.com/bash/) 
+**Three Types of Version Control**
+[Git Book - About Version Control](https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control) 
+**Git Commands**
+[Git Official Reference Documentation](https://git-scm.com/docs)
+**Connecting to GitHub using Terminal**
+[GitHub Docs - Cloning a Repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) 
+**Using .gitignore and Why it's Important**
+[GitHub Docs - Ignoring Files](https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files)
