@@ -47,40 +47,46 @@ Version control, also known as revision control, records changes to a file or se
 
 **1. There are three types of version control.**
 
-[ Name & describe the three types of version control here.]
+1. **Local Version Control Systems (LVCS):** Stores version history and file changes in a simple database on your local computer. It is easy to use for a single person, but it does not support collaboration and risks losing everything if the local drive fails. 
+2. **Centralized Version Control Systems (CVCS):** Uses a single central server to store all versioned files, while developers check out files from that server. It makes collaboration easier, but if the central server goes down, nobody can save changes or access history. 
+3. **Distributed Version Control Systems (DVCS):** Every developer clones a full copy of the repository, including its entire commit history, onto their local machine (such as Git). If a server fails, any local copy can restore it, and developers can work offline and merge changes later.
 
 **2. Using Terminal, there are also essential Git commands to know.**
 
 List the correct Git commands to do the actions listed below in Terminal. Replace CMD with the correct command and keep or enhance the brief description.
 
-- [ CMD ]: Clone a repository
-- [ CMD ]: Set-up a global user name
-- [ CMD ]: Set-up a global email address (to match my GitHub account email)
-- [ CMD ]: Shows the current state of your directory and staging area
-- [ CMD ]: Add modified files to the next commit
-- [ CMD ]: Make a commit with a new message
-- [ CMD ]: Show my commit history
-- [ CMD ]: Show Git's help screen
+- `git clone <repository-url>`: Clone a repository
+- `git config --global user.name "Your Name"`: Set-up a global user name
+- `git config --global user.email "your@email.com"`: Set-up a global email address (to match my GitHub account email)
+- `git status`: Shows the current state of your directory and staging area
+- `git add <file>` (or `git add .`): Add modified files to the next commit
+- `git commit -m "Your commit message"`: Make a commit with a new message
+- `git log`: Show my commit history
+- `git help`: Show Git's help screen
 
 **3. Connecting to GitHub using Terminal.**
 HTTPS is the the correct way to connect to GitHub in this course. Describe how you connect to GitHub from Terminal using this protocol. What steps do you take?
 
-[ Describe the steps to connect Terminal to a GitHub repo here ]
+1. Open your repository on GitHub, click the green **Code** button, select the **HTTPS** tab, and copy the repository URL. 
+2. Open Terminal and navigate to the local folder where you want to store your project using `cd`. 
+3. Run `git clone <copied-HTTPS-URL>` to download the repository to your machine (or, if linking an existing local repo, run `git remote add origin <copied-HTTPS-URL>`). 
+4. Set your global Git username and email if you haven't already (`git config --global user.name` and `user.email`). 
+5. When you push changes for the first time with `git push`, authenticate with your GitHub account through the browser prompt or a Personal Access Token (PAT) via Git Credential Manager.
 
 **4. Using .gitignore and Why it's Important**  
 Most repositories contain a .gitignore file.
 
 - What is the purpose of this file?
   <br>
-  [Fill in answer here]
+A `.gitignore` file tells Git which files and folders to intentionally ignore and leave untracked. This keeps temporary files, compiled binaries, local IDE settings, and sensitive data out of your commit history and remote repository.
 
 - What is the "**.DS_Store**" file and why would you want to ignore it?
   <br>
-  [Fill in answer here]
+`.DS_Store` (Desktop Services Store) is a hidden file automatically created by macOS in folders to store custom view settings like icon positions and window size. You want to ignore it because it is specific to a single Mac user's system, adds clutter to the repository, and can cause unnecessary merge conflicts.
 
 - What other file or folder would you want to add to a .gitignore file and why?
   <br>
-  [Fill in answer here]
+In a Visual Studio C++ project, you should ignore the `.vs/`, `x64/`, `Debug/`, and `Release/` folders. These contain local IDE cache files and compiled build binaries that are large, change every time you build, and can be regenerated automatically by Visual Studio on any machine.
 
 <br>
 
