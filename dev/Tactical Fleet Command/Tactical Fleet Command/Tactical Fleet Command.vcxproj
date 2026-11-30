@@ -21,7 +21,7 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
-    <ProjectGuid>{8ab89ee8-4fdb-4df7-a313-59b78eca2e0e}</ProjectGuid>
+    <ProjectGuid>{683C59E9-6CA8-C96E-6D74-39459472CA1C}</ProjectGuid>
     <RootNamespace>TacticalFleetCommand</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
