@@ -12,11 +12,21 @@ private:
     bool isRunning;
 
     int GetValidatedInt(const std::string& prompt, int minVal, int maxVal);
+    bool GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY);
+    std::string FormatCoord(int x, int y) const;
+
     void ShowMainMenu();
     void StartNewCampaign();
     void ShowHowToPlay();
     void ClearShips();
     void SyncGrid();
+
+    void RunBattleLoop();
+    void DisplayFleetStatus() const;
+    bool HandlePlayerTurn();
+    bool TryMoveShip(Ship* ship, int targetX, int targetY);
+    int CalculateDistance(int x1, int y1, int x2, int y2) const;
+    bool IsTileOccupied(int x, int y) const;
 
 public:
     GameManager();
