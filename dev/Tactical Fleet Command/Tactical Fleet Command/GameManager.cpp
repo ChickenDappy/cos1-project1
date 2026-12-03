@@ -48,10 +48,58 @@ int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxV
     }
 }
 
+std::string GameManager::FormatCoord(int x, int y) const {
+    char col = static_cast<char>('A' + x);
+    return std::string(1, col) + std::to_string(y + 1);
+}
+
+bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY) {
+    while (true) {
+        std::cout << prompt;
+        std::string input;
+        std::getline(std::cin, input);
+
+        // Allow the player to cancel out of a move
+        if (input == "c" || input == "C") {
+            return false;
+        }
+
+        try {
+            if (input.length() < 2 || input.length() > 3) {
+                throw std::invalid_argument("Invalid length.");
+            }
+
+            char colChar = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
+            if (colChar < 'A' || colChar > 'J') {
+                throw std::out_of_range("Column out of range.");
+            }
+
+            std::string rowPart = input.substr(1);
+            if (!std::isdigit(static_cast<unsigned char>(rowPart[0]))) {
+                throw std::invalid_argument("Invalid row format.");
+            }
+
+            size_t pos = 0;
+            int rowNum = std::stoi(rowPart, &pos);
+
+            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10) {
+                throw std::out_of_range("Row out of range.");
+            }
+
+            outX = colChar - 'A';
+            outY = rowNum - 1;
+            return true;
+        }
+        catch (const std::exception&) {
+            std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'C' to cancel.\n";
+        }
+    }
+}
+
 void GameManager::SyncGrid() {
     sector.ClearGrid();
 
-    // Sample asteroids for Milestone 1 preview
+    // Sample asteroids
     sector.SetTile(4, 4, '#');
     sector.SetTile(5, 4, '#');
     sector.SetTile(4, 5, '#');
@@ -92,8 +140,8 @@ void GameManager::DisplayFleetStatus() const {
         if (!ship->IsDestroyed()) {
             std::string faction = ship->IsPlayer() ? "[PLAYER]" : "[ENEMY] ";
             std::cout << faction << " " << ship->GetName()
-                << " (" << ship->GetSymbol() << ") | Pos: ("
-                << ship->GetX() << ", " << ship->GetY() << ")"
+                << " (" << ship->GetSymbol() << ") | Pos: "
+                << FormatCoord(ship->GetX(), ship->GetY())
                 << " | Hull: " << ship->GetHullHP()
                 << " | Shields: " << ship->GetShields()
                 << " | Move: " << ship->GetMoveRange() << "\n";
@@ -103,33 +151,31 @@ void GameManager::DisplayFleetStatus() const {
 
 bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) {
     int distance = CalculateDistance(ship->GetX(), ship->GetY(), targetX, targetY);
+    std::string targetLabel = FormatCoord(targetX, targetY);
 
     if (distance == 0) {
-        std::cout << "Move rejected: " << ship->GetName() << " is already at ("
-            << targetX << ", " << targetY << ").\n";
+        std::cout << "Move rejected: " << ship->GetName() << " is already at " << targetLabel << ".\n";
         return false;
     }
 
     if (distance > ship->GetMoveRange()) {
-        std::cout << "Move rejected: Target is " << distance << " tiles away, but "
+        std::cout << "Move rejected: " << targetLabel << " is " << distance << " tiles away, but "
             << ship->GetName() << " can only move up to " << ship->GetMoveRange() << " tiles.\n";
         return false;
     }
 
     if (sector.GetTile(targetX, targetY) == '#') {
-        std::cout << "Move rejected: Coordinates (" << targetX << ", " << targetY
-            << ") are blocked by an asteroid (#).\n";
+        std::cout << "Move rejected: " << targetLabel << " is blocked by an asteroid (#).\n";
         return false;
     }
 
     if (IsTileOccupied(targetX, targetY)) {
-        std::cout << "Move rejected: Coordinates (" << targetX << ", " << targetY
-            << ") are already occupied by another ship.\n";
+        std::cout << "Move rejected: " << targetLabel << " is already occupied by another ship.\n";
         return false;
     }
 
     ship->SetPosition(targetX, targetY);
-    std::cout << ship->GetName() << " moved to (" << targetX << ", " << targetY << ").\n";
+    std::cout << ship->GetName() << " moved to " << targetLabel << ".\n";
     return true;
 }
 
@@ -145,44 +191,57 @@ bool GameManager::HandlePlayerTurn() {
         return false;
     }
 
-    std::cout << "\n--- SELECT SHIP ---\n";
-    for (size_t i = 0; i < playerShips.size(); ++i) {
-        std::cout << (i + 1) << ". " << playerShips[i]->GetName()
-            << " at (" << playerShips[i]->GetX() << ", " << playerShips[i]->GetY() << ")\n";
-    }
-
-    int shipChoice = GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
-    Ship* selectedShip = playerShips[shipChoice - 1];
-
     bool turnComplete = false;
     while (!turnComplete) {
-        std::cout << "\nOrders for " << selectedShip->GetName() << ":\n";
-        std::cout << "1. Move Ship (Max Range: " << selectedShip->GetMoveRange() << ")\n";
-        std::cout << "2. Fire Weapon (Coming in next commit)\n";
-        std::cout << "3. Skip Turn\n";
-        std::cout << "4. Retreat to Main Menu\n";
-
-        int action = GetValidatedInt("Select action (1-4): ", 1, 4);
-
-        switch (action) {
-        case 1: {
-            int targetX = GetValidatedInt("Enter target X (0-9): ", 0, 9);
-            int targetY = GetValidatedInt("Enter target Y (0-9): ", 0, 9);
-            if (TryMoveShip(selectedShip, targetX, targetY)) {
-                turnComplete = true;
-            }
-            break;
+        std::cout << "\n--- SELECT SHIP ---\n";
+        for (size_t i = 0; i < playerShips.size(); ++i) {
+            std::cout << (i + 1) << ". " << playerShips[i]->GetName()
+                << " at " << FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
         }
-        case 2:
-            std::cout << "Weapons system targeting will be wired up next!\n";
-            break;
-        case 3:
-            std::cout << selectedShip->GetName() << " holds position.\n";
-            turnComplete = true;
-            break;
-        case 4:
-            std::cout << "Retreating from sector...\n";
-            return false;
+
+        int shipChoice = GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
+        Ship* selectedShip = playerShips[shipChoice - 1];
+
+        bool backToShipSelect = false;
+        while (!turnComplete && !backToShipSelect) {
+            std::cout << "\nOrders for " << selectedShip->GetName()
+                << " (" << FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
+            std::cout << "1. Move Ship (Max Range: " << selectedShip->GetMoveRange() << ")\n";
+            std::cout << "2. Fire Weapon (Coming in next commit)\n";
+            std::cout << "3. Skip Turn\n";
+            std::cout << "4. Choose Different Ship\n";
+            std::cout << "5. Retreat to Main Menu\n";
+
+            int action = GetValidatedInt("Select action (1-5): ", 1, 5);
+
+            switch (action) {
+            case 1: {
+                int targetX = 0;
+                int targetY = 0;
+                if (GetValidatedCoordinate("Enter target coordinate (e.g., B4) or 'C' to cancel: ", targetX, targetY)) {
+                    if (TryMoveShip(selectedShip, targetX, targetY)) {
+                        turnComplete = true;
+                    }
+                }
+                else {
+                    std::cout << "Move cancelled.\n";
+                }
+                break;
+            }
+            case 2:
+                std::cout << "Weapons system targeting will be wired up next!\n";
+                break;
+            case 3:
+                std::cout << selectedShip->GetName() << " holds position.\n";
+                turnComplete = true;
+                break;
+            case 4:
+                backToShipSelect = true;
+                break;
+            case 5:
+                std::cout << "Retreating from sector...\n";
+                return false;
+            }
         }
     }
 
@@ -211,7 +270,7 @@ void GameManager::RunBattleLoop() {
 
 void GameManager::ShowHowToPlay() {
     std::cout << "\n=== HOW TO PLAY ===\n";
-    std::cout << "Command your fleet across the 2D sector grid.\n";
+    std::cout << "Command your fleet across the 2D sector grid using coordinates (A-J, 1-10).\n";
     std::cout << "Avoid asteroids (#), maneuver into range, and destroy all enemy ships (E).\n\n";
 }
 
