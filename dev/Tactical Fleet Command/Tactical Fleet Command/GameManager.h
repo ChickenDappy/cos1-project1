@@ -37,6 +37,9 @@ private:
 
     void RenderBattlefield();
 
+    void HandleEnemyTurn();
+    Ship* FindNearestPlayerShip(const Ship* enemy) const;
+
 public:
     GameManager();
     ~GameManager();

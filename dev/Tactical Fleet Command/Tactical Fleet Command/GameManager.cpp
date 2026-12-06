@@ -7,54 +7,65 @@
 
 GameManager::GameManager() : sector(10, 10), isRunning(true), currentTurn(1) {}
 
-GameManager::~GameManager() {
+GameManager::~GameManager() 
+{
     ClearShips();
 }
 
-void GameManager::ClearShips() {
-    for (Ship* ship : ships) {
+void GameManager::ClearShips() 
+{
+    for (Ship* ship : ships) 
+    {
         delete ship;
     }
     ships.clear();
 }
 
-int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal) {
-    while (true) {
+int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal) 
+{
+    while (true) 
+    {
         std::cout << prompt;
         std::string input;
         std::getline(std::cin, input);
 
         try {
-            if (input.empty()) {
+            if (input.empty()) 
+            {
                 throw std::invalid_argument("Empty input.");
             }
 
             size_t pos = 0;
             int value = std::stoi(input, &pos);
 
-            if (pos != input.length()) {
+            if (pos != input.length()) 
+            {
                 throw std::invalid_argument("Extra characters detected.");
             }
 
-            if (value < minVal || value > maxVal) {
+            if (value < minVal || value > maxVal) 
+            {
                 std::cout << "Please enter a number between " << minVal << " and " << maxVal << ".\n";
                 continue;
             }
 
             return value;
         }
-        catch (const std::exception&) {
+        catch (const std::exception&) 
+        {
             std::cout << "Invalid input. Please enter a valid whole number.\n";
         }
     }
 }
 
-std::string GameManager::FormatCoord(int x, int y) const {
+std::string GameManager::FormatCoord(int x, int y) const 
+{
     char col = static_cast<char>('A' + x);
     return std::string(1, col) + std::to_string(y + 1);
 }
 
-bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY) {
+bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY) 
+{
     while (true) {
         std::cout << prompt;
         std::string input;
@@ -76,14 +87,16 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
             }
 
             std::string rowPart = input.substr(1);
-            if (!std::isdigit(static_cast<unsigned char>(rowPart[0]))) {
+            if (!std::isdigit(static_cast<unsigned char>(rowPart[0]))) 
+            {
                 throw std::invalid_argument("Invalid row format.");
             }
 
             size_t pos = 0;
             int rowNum = std::stoi(rowPart, &pos);
 
-            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10) {
+            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10) 
+            {
                 throw std::out_of_range("Row out of range.");
             }
 
@@ -91,13 +104,15 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
             outY = rowNum - 1;
             return true;
         }
-        catch (const std::exception&) {
+        catch (const std::exception&) 
+        {
             std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'C' to cancel.\n";
         }
     }
 }
 
-void GameManager::SyncGrid() {
+void GameManager::SyncGrid() 
+{
     sector.ClearGrid();
 
     // Sample asteroids
@@ -105,14 +120,16 @@ void GameManager::SyncGrid() {
     sector.SetTile(5, 4, '#');
     sector.SetTile(4, 5, '#');
 
-    for (const Ship* ship : ships) {
+    for (const Ship* ship : ships) 
+    {
         if (!ship->IsDestroyed()) {
             sector.SetTile(ship->GetX(), ship->GetY(), ship->GetSymbol());
         }
     }
 }
 
-void GameManager::RenderBattlefield() {
+void GameManager::RenderBattlefield() 
+{
     system("cls");
     SyncGrid();
     std::cout << "========== TURN " << currentTurn << " ==========\n";
@@ -125,7 +142,8 @@ void GameManager::RenderBattlefield() {
     }
 }
 
-void GameManager::StartNewCampaign() {
+void GameManager::StartNewCampaign() 
+{
     ClearShips();
 
     // Spawn starter ships
@@ -135,20 +153,24 @@ void GameManager::StartNewCampaign() {
     RunBattleLoop();
 }
 
-int GameManager::CalculateDistance(int x1, int y1, int x2, int y2) const {
+int GameManager::CalculateDistance(int x1, int y1, int x2, int y2) const 
+{
     return std::abs(x2 - x1) + std::abs(y2 - y1);
 }
 
-bool GameManager::IsTileOccupied(int x, int y) const {
+bool GameManager::IsTileOccupied(int x, int y) const 
+{
     for (const Ship* ship : ships) {
-        if (!ship->IsDestroyed() && ship->GetX() == x && ship->GetY() == y) {
+        if (!ship->IsDestroyed() && ship->GetX() == x && ship->GetY() == y) 
+        {
             return true;
         }
     }
     return false;
 }
 
-void GameManager::DisplayFleetStatus() const {
+void GameManager::DisplayFleetStatus() const 
+{
     std::cout << "\n--- TACTICAL STATUS ---\n";
     for (const Ship* ship : ships) {
         if (!ship->IsDestroyed()) {
@@ -166,27 +188,32 @@ void GameManager::DisplayFleetStatus() const {
     }
 }
 
-bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) {
+bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) 
+{
     int distance = CalculateDistance(ship->GetX(), ship->GetY(), targetX, targetY);
     std::string targetLabel = FormatCoord(targetX, targetY);
 
-    if (distance == 0) {
+    if (distance == 0) 
+    {
         lastMessage = "Move rejected: " + ship->GetName() + " is already at " + targetLabel + ".";
         return false;
     }
 
-    if (distance > ship->GetMoveRange()) {
+    if (distance > ship->GetMoveRange()) 
+    {
         lastMessage = "Move rejected: " + targetLabel + " is " + std::to_string(distance)
             + " tiles away (max range: " + std::to_string(ship->GetMoveRange()) + ").";
         return false;
     }
 
-    if (sector.GetTile(targetX, targetY) == '#') {
+    if (sector.GetTile(targetX, targetY) == '#') 
+    {
         lastMessage = "Move rejected: " + targetLabel + " is blocked by an asteroid (#).";
         return false;
     }
 
-    if (IsTileOccupied(targetX, targetY)) {
+    if (IsTileOccupied(targetX, targetY)) 
+    {
         lastMessage = "Move rejected: " + targetLabel + " is already occupied by another ship.";
         return false;
     }
@@ -196,7 +223,8 @@ bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) {
     return true;
 }
 
-void GameManager::FireWeapon(Ship* attacker, Ship* target) {
+void GameManager::FireWeapon(Ship* attacker, Ship* target) 
+{
     const WeaponSystem& wpn = attacker->GetWeapon();
     int dmg = wpn.GetDamage();
 
@@ -206,7 +234,8 @@ void GameManager::FireWeapon(Ship* attacker, Ship* target) {
 
     target->TakeDamage(dmg);
 
-    if (target->IsDestroyed()) {
+    if (target->IsDestroyed()) 
+    {
         lastMessage += "BOOM! " + target->GetName() + " was destroyed!";
     }
     else {
@@ -217,12 +246,14 @@ void GameManager::FireWeapon(Ship* attacker, Ship* target) {
 }
 
 void GameManager::RemoveDestroyedShips() {
-    for (auto it = ships.begin(); it != ships.end(); ) {
+    for (auto it = ships.begin(); it != ships.end(); ) 
+    {
         if ((*it)->IsDestroyed()) {
             delete* it;          // Free heap memory
             it = ships.erase(it); // Remove pointer and advance safely
         }
-        else {
+        else 
+        {
             ++it;
         }
     }
@@ -252,7 +283,8 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
 
     RenderBattlefield();
     std::cout << "\n--- SELECT TARGET ---\n";
-    for (size_t i = 0; i < targetsInRange.size(); ++i) {
+    for (size_t i = 0; i < targetsInRange.size(); ++i) 
+    {
         Ship* enemy = targetsInRange[i];
         int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), enemy->GetX(), enemy->GetY());
         std::cout << (i + 1) << ". " << enemy->GetName()
@@ -305,7 +337,8 @@ bool GameManager::HandlePlayerTurn()
         Ship* selectedShip = playerShips[shipChoice - 1];
 
         bool backToShipSelect = false;
-        while (!turnComplete && !backToShipSelect) {
+        while (!turnComplete && !backToShipSelect) 
+        {
             RenderBattlefield(); // <-- Loop 2: Orders Menu
             std::cout << "\nOrders for " << selectedShip->GetName()
                 << " (" << FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
@@ -326,7 +359,8 @@ bool GameManager::HandlePlayerTurn()
                 int targetY = 0;
                 if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'C' to cancel: ", targetX, targetY)) 
                 {
-                    if (TryMoveShip(selectedShip, targetX, targetY)) {
+                    if (TryMoveShip(selectedShip, targetX, targetY)) 
+                    {
                         turnComplete = true;
                     }
                 }
@@ -360,23 +394,136 @@ bool GameManager::HandlePlayerTurn()
     return true;
 }
 
-void GameManager::RunBattleLoop() {
+Ship* GameManager::FindNearestPlayerShip(const Ship* enemy) const 
+{
+    Ship* nearest = nullptr;
+    int minDist = 0;
+
+    for (Ship* ship : ships) 
+    {
+        if (ship->IsPlayer() && !ship->IsDestroyed()) 
+        {
+            int dist = CalculateDistance(enemy->GetX(), enemy->GetY(), ship->GetX(), ship->GetY());
+            if (nearest == nullptr || dist < minDist) 
+            {
+                nearest = ship;
+                minDist = dist;
+            }
+        }
+    }
+
+    return nearest;
+}
+
+void GameManager::HandleEnemyTurn() 
+{
+    SyncGrid();
+
+    std::vector<Ship*> enemyShips;
+    for (Ship* ship : ships) 
+    {
+        if (!ship->IsPlayer() && !ship->IsDestroyed()) 
+        {
+            enemyShips.push_back(ship);
+        }
+    }
+
+    if (enemyShips.empty()) 
+    {
+        return;
+    }
+
+    // Preserve the player's action message so both turns appear in the status banner
+    std::string turnLog = lastMessage;
+
+    const int dx[4] = { 0, 0, -1, 1 };
+    const int dy[4] = { -1, 1, 0, 0 };
+
+    for (Ship* enemy : enemyShips) 
+    {
+        Ship* target = FindNearestPlayerShip(enemy);
+        if (target == nullptr) 
+        {
+            break;
+        }
+
+        int dist = CalculateDistance(enemy->GetX(), enemy->GetY(), target->GetX(), target->GetY());
+
+        // If a player ship is within weapon range, open fire
+        if (dist <= enemy->GetWeapon().GetRange()) 
+        {
+            FireWeapon(enemy, target);
+            turnLog += "\n[ENEMY] " + lastMessage;
+            RemoveDestroyedShips();
+            SyncGrid();
+        }
+        // Otherwise, advance step-by-step toward the nearest player ship
+        else {
+            bool moved = false;
+            for (int step = 0; step < enemy->GetMoveRange(); ++step) 
+            {
+                int currentDist = CalculateDistance(enemy->GetX(), enemy->GetY(), target->GetX(), target->GetY());
+                int bestX = enemy->GetX();
+                int bestY = enemy->GetY();
+                int bestDist = currentDist;
+
+                for (int dir = 0; dir < 4; ++dir) {
+                    int nextX = enemy->GetX() + dx[dir];
+                    int nextY = enemy->GetY() + dy[dir];
+
+                    // Open space ('.') guarantees in-bounds and no asteroid
+                    if (sector.GetTile(nextX, nextY) == '.' && !IsTileOccupied(nextX, nextY)) 
+                    {
+                        int candidateDist = CalculateDistance(nextX, nextY, target->GetX(), target->GetY());
+                        if (candidateDist < bestDist) 
+                        {
+                            bestDist = candidateDist;
+                            bestX = nextX;
+                            bestY = nextY;
+                        }
+                    }
+                }
+
+                if (bestX != enemy->GetX() || bestY != enemy->GetY()) 
+                {
+                    enemy->SetPosition(bestX, bestY);
+                    moved = true;
+                    SyncGrid();
+                }
+                else 
+                {
+                    break; // Path blocked by asteroids or ships
+                }
+            }
+
+            if (moved) {
+                turnLog += "\n[ENEMY] " + enemy->GetName() + " advanced to "
+                    + FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
+            }
+            else {
+                turnLog += "\n[ENEMY] " + enemy->GetName() + " held position (path blocked).";
+            }
+        }
+    }
+
+    lastMessage = turnLog;
+}
+
+void GameManager::RunBattleLoop() 
+{
     bool inBattle = true;
-    int turnNumber = 1;
+    currentTurn = 1;
+    lastMessage = "Battle stations! Select a ship to begin.";
 
     while (inBattle) {
-        SyncGrid();
-        std::cout << "\n========== TURN " << turnNumber << " ==========\n";
-        sector.Render();
-        std::cout << "Legend: P = Player Ship | E = Enemy Ship | # = Asteroid | . = Open Space\n";
-        DisplayFleetStatus();
-
-        if (!HandlePlayerTurn()) {
+        if (!HandlePlayerTurn()) 
+        {
             inBattle = false;
             continue;
         }
 
-        turnNumber++;
+        HandleEnemyTurn();
+        currentTurn++;
     }
 }
 
