@@ -32,6 +32,11 @@ private:
     void FireWeapon(Ship* attacker, Ship* target);
     void RemoveDestroyedShips();
 
+    int currentTurn;
+    std::string lastMessage;
+
+    void RenderBattlefield();
+
 public:
     GameManager();
     ~GameManager();
