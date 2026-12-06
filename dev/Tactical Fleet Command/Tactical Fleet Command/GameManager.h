@@ -28,6 +28,10 @@ private:
     int CalculateDistance(int x1, int y1, int x2, int y2) const;
     bool IsTileOccupied(int x, int y) const;
 
+    bool HandlePlayerAttack(Ship* attacker);
+    void FireWeapon(Ship* attacker, Ship* target);
+    void RemoveDestroyedShips();
+
 public:
     GameManager();
     ~GameManager();

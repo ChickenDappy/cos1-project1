@@ -144,7 +144,10 @@ void GameManager::DisplayFleetStatus() const {
                 << FormatCoord(ship->GetX(), ship->GetY())
                 << " | Hull: " << ship->GetHullHP()
                 << " | Shields: " << ship->GetShields()
-                << " | Move: " << ship->GetMoveRange() << "\n";
+                << " | Move: " << ship->GetMoveRange()
+                << " | Wpn: " << ship->GetWeapon().GetName()
+                << " (Dmg " << ship->GetWeapon().GetDamage()
+                << ", Rng " << ship->GetWeapon().GetRange() << ")\n";
         }
     }
 }
@@ -179,6 +182,79 @@ bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) {
     return true;
 }
 
+void GameManager::FireWeapon(Ship* attacker, Ship* target) {
+    const WeaponSystem& wpn = attacker->GetWeapon();
+    int dmg = wpn.GetDamage();
+
+    std::cout << "\n>>> " << attacker->GetName() << " fires " << wpn.GetName()
+        << " at " << target->GetName() << " (" << FormatCoord(target->GetX(), target->GetY())
+        << ") for " << dmg << " damage!\n";
+
+    target->TakeDamage(dmg);
+
+    if (target->IsDestroyed()) {
+        std::cout << ">>> BOOM! " << target->GetName() << " has been destroyed!\n";
+    }
+    else {
+        std::cout << ">>> " << target->GetName() << " status -> Shields: "
+            << target->GetShields() << " | Hull: " << target->GetHullHP() << "\n";
+    }
+}
+
+void GameManager::RemoveDestroyedShips() {
+    for (auto it = ships.begin(); it != ships.end(); ) {
+        if ((*it)->IsDestroyed()) {
+            delete* it;          // Free heap memory
+            it = ships.erase(it); // Remove pointer and advance safely
+        }
+        else {
+            ++it;
+        }
+    }
+}
+
+bool GameManager::HandlePlayerAttack(Ship* attacker) {
+    int weaponRange = attacker->GetWeapon().GetRange();
+    std::vector<Ship*> targetsInRange;
+
+    for (Ship* ship : ships) {
+        if (!ship->IsPlayer() && !ship->IsDestroyed()) {
+            int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), ship->GetX(), ship->GetY());
+            if (dist <= weaponRange) {
+                targetsInRange.push_back(ship);
+            }
+        }
+    }
+
+    if (targetsInRange.empty()) {
+        std::cout << "No enemy ships within weapon range (" << weaponRange
+            << " tiles). Move closer first!\n";
+        return false;
+    }
+
+    std::cout << "\n--- SELECT TARGET ---\n";
+    for (size_t i = 0; i < targetsInRange.size(); ++i) {
+        Ship* enemy = targetsInRange[i];
+        int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), enemy->GetX(), enemy->GetY());
+        std::cout << (i + 1) << ". " << enemy->GetName()
+            << " at " << FormatCoord(enemy->GetX(), enemy->GetY())
+            << " (Dist: " << dist
+            << " | Shields: " << enemy->GetShields()
+            << " | Hull: " << enemy->GetHullHP() << ")\n";
+    }
+    std::cout << "0. Cancel Attack\n";
+
+    int choice = GetValidatedInt("Choose target: ", 0, static_cast<int>(targetsInRange.size()));
+    if (choice == 0) {
+        std::cout << "Attack cancelled.\n";
+        return false;
+    }
+
+    FireWeapon(attacker, targetsInRange[choice - 1]);
+    RemoveDestroyedShips();
+    return true;
+}
+
 bool GameManager::HandlePlayerTurn() {
     std::vector<Ship*> playerShips;
     for (Ship* ship : ships) {
@@ -207,7 +283,9 @@ bool GameManager::HandlePlayerTurn() {
             std::cout << "\nOrders for " << selectedShip->GetName()
                 << " (" << FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
             std::cout << "1. Move Ship (Max Range: " << selectedShip->GetMoveRange() << ")\n";
-            std::cout << "2. Fire Weapon (Coming in next commit)\n";
+            std::cout << "2. Fire Weapon (" << selectedShip->GetWeapon().GetName()
+                << " | Dmg: " << selectedShip->GetWeapon().GetDamage()
+                << " | Range: " << selectedShip->GetWeapon().GetRange() << ")\n";
             std::cout << "3. Skip Turn\n";
             std::cout << "4. Choose Different Ship\n";
             std::cout << "5. Retreat to Main Menu\n";
@@ -229,7 +307,9 @@ bool GameManager::HandlePlayerTurn() {
                 break;
             }
             case 2:
-                std::cout << "Weapons system targeting will be wired up next!\n";
+                if (HandlePlayerAttack(selectedShip)) {
+                    turnComplete = true;
+                }
                 break;
             case 3:
                 std::cout << selectedShip->GetName() << " holds position.\n";

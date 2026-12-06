@@ -14,6 +14,7 @@ int Ship::GetShields() const { return shields; }
 int Ship::GetMoveRange() const { return moveRange; }
 char Ship::GetSymbol() const { return symbol; }
 bool Ship::IsDestroyed() const { return hullHP <= 0; }
+const WeaponSystem& Ship::GetWeapon() const { return weapon; }
 
 void Ship::SetPosition(int newX, int newY) 
 {
