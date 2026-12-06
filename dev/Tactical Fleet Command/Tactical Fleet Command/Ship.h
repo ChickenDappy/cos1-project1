@@ -32,4 +32,6 @@ public:
 
     void SetPosition(int newX, int newY);
     void TakeDamage(int amount);
+
+    const WeaponSystem& GetWeapon() const;
 };

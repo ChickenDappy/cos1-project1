@@ -4,19 +4,42 @@
 #include "SectorGrid.h"
 #include "Ship.h"
 
-class GameManager 
+class GameManager
 {
 private:
     SectorGrid sector;
     std::vector<Ship*> ships;
     bool isRunning;
+    int currentTurn;
+    std::string lastMessage;
 
     int GetValidatedInt(const std::string& prompt, int minVal, int maxVal);
+    bool GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY);
+    std::string FormatCoord(int x, int y) const;
+
     void ShowMainMenu();
     void StartNewCampaign();
     void ShowHowToPlay();
     void ClearShips();
     void SyncGrid();
+    void RenderBattlefield();
+
+    void RunBattleLoop();
+    void DisplayFleetStatus() const;
+    bool HandlePlayerTurn();
+    bool TryMoveShip(Ship* ship, int targetX, int targetY);
+    int CalculateDistance(int x1, int y1, int x2, int y2) const;
+    bool IsTileOccupied(int x, int y) const;
+
+    bool HandlePlayerAttack(Ship* attacker);
+    void FireWeapon(Ship* attacker, Ship* target);
+    void RemoveDestroyedShips();
+
+    void HandleEnemyTurn();
+    Ship* FindNearestPlayerShip(const Ship* enemy) const;
+
+    bool HasLivingShips(bool playerTeam) const;
+    bool CheckBattleOutcome();
 
 public:
     GameManager();
