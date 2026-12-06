@@ -31,7 +31,17 @@ Each week I will summarize my milestone activity and progress by writing a stand
 🔮 Next Steps Next week (Milestone 2), I will prioritize building the core gameplay loop: * Implementing the Player Turn (selecting ships, moving within range, and blocking movement into asteroids or occupied tiles). * Wiring up WeaponSystem combat (checking firing range, applying damage to shields before hull HP, and removing destroyed ships). * Building basic Enemy AI and win/loss detection so a full skirmish can be played from start to finish.
 ### Week 2
 
-My next stand up will go here...
+### Overview
+This week I expanded Tactical Fleet Command from a static Milestone 1 grid into a playable turn-based combat prototype. I implemented full ship movement with collision checks, weapon targeting and shield-before-hull damage resolution, basic enemy AI for advancing and attacking, win/loss detection, and a refreshed console HUD with `A–J` / `1–10` coordinate input.
+
+### Challenges
+Early on, I ran into mismatched coordinates between the rendered `A–J` / `1–10` grid and `0–9` array indices, as well as console clutter that forced scrolling back up to see the map after invalid inputs. I also tracked down a few syntax/header mismatches when expanding `GameManager`. I resolved these by building `FormatCoord()` and `GetValidatedCoordinate()` using `std::getline` with `try`/`catch` validation and adding a `RenderBattlefield()` helper that pins the board and a `[STATUS]` log to the top of the screen.
+
+### Accomplishments
+I leveled up my input validation by moving completely away from `cin.clear()`/`cin.ignore()` to a reusable `try`/`catch` pattern that handles letters, symbols, and out-of-range values without breaking the game loop. I also got comfortable managing heap-allocated `Ship*` pointers safely with iterator-based cleanup in `RemoveDestroyedShips()`.
+
+### Next Steps
+Before Week 3 begins, I will review every class and method in detail so I can explain and modify the codebase independently without vibe coding. My next development priorities are adding multiple ship classes/types using inheritance, expanding fleet sizes, and preparing the data structure for save/load support in Milestone 4.
 
 ### Week 3
 

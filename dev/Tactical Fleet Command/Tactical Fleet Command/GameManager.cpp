@@ -509,20 +509,79 @@ void GameManager::HandleEnemyTurn()
     lastMessage = turnLog;
 }
 
-void GameManager::RunBattleLoop() 
+bool GameManager::HasLivingShips(bool playerTeam) const
+{
+    for (const Ship* ship : ships)
+    {
+        if (ship->IsPlayer() == playerTeam && !ship->IsDestroyed())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool GameManager::CheckBattleOutcome()
+{
+    if (!HasLivingShips(false))
+    {
+        RenderBattlefield();
+        std::cout << "\n====================================\n";
+        std::cout << "  VICTORY! All enemy ships destroyed!\n";
+        std::cout << "  Sector cleared in " << currentTurn << " turns.\n";
+        std::cout << "====================================\n";
+        std::cout << "Press Enter to return to the main menu...";
+        std::string pause;
+        std::getline(std::cin, pause);
+        system("cls");
+        return true;
+    }
+
+    if (!HasLivingShips(true))
+    {
+        RenderBattlefield();
+        std::cout << "\n====================================\n";
+        std::cout << "  DEFEAT! Your fleet was destroyed.\n";
+        std::cout << "  You survived " << currentTurn << " turns.\n";
+        std::cout << "====================================\n";
+        std::cout << "Press Enter to return to the main menu...";
+        std::string pause;
+        std::getline(std::cin, pause);
+        system("cls");
+        return true;
+    }
+
+    return false;
+}
+
+void GameManager::RunBattleLoop()
 {
     bool inBattle = true;
     currentTurn = 1;
     lastMessage = "Battle stations! Select a ship to begin.";
 
-    while (inBattle) {
-        if (!HandlePlayerTurn()) 
+    while (inBattle)
+    {
+        if (!HandlePlayerTurn())
+        {
+            inBattle = false;
+            continue;
+        }
+
+        if (CheckBattleOutcome())
         {
             inBattle = false;
             continue;
         }
 
         HandleEnemyTurn();
+
+        if (CheckBattleOutcome())
+        {
+            inBattle = false;
+            continue;
+        }
+
         currentTurn++;
     }
 }
