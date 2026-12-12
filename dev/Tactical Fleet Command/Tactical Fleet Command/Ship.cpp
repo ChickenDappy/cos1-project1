@@ -15,6 +15,8 @@ int Ship::GetMoveRange() const { return moveRange; }
 char Ship::GetSymbol() const { return symbol; }
 bool Ship::IsDestroyed() const { return hullHP <= 0; }
 const WeaponSystem& Ship::GetWeapon() const { return weapon; }
+std::string Ship::GetShipClass() const { return "Standard"; }
+std::string Ship::GetPassiveAbility() const { return "None"; }
 
 void Ship::SetPosition(int newX, int newY) 
 {

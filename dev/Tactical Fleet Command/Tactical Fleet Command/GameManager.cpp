@@ -1,4 +1,5 @@
 #include "GameManager.h"
+#include "ShipClasses.h"
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
@@ -146,9 +147,15 @@ void GameManager::StartNewCampaign()
 {
     ClearShips();
 
-    // Spawn starter ships
-    ships.push_back(new Ship("USS Vanguard", true, 1, 8, 100, 50, 3, 'P', WeaponSystem("Pulse Laser", 25, 4)));
-    ships.push_back(new Ship("Raider-01", false, 8, 1, 60, 20, 3, 'E', WeaponSystem("Blaster", 15, 3)));
+    // Player Fleet (uppercase symbols: I, D, C)
+    ships.push_back(new Interceptor("USS Dart", true, 1, 2));
+    ships.push_back(new Destroyer("USS Vanguard", true, 1, 5));
+    ships.push_back(new Cruiser("USS Titan", true, 1, 8));
+
+    // Enemy Fleet (lowercase symbols: i, d, c)
+    ships.push_back(new Interceptor("Raider-01", false, 8, 2));
+    ships.push_back(new Destroyer("Corsair-02", false, 8, 5));
+    ships.push_back(new Cruiser("Dreadnought-03", false, 8, 8));
 
     RunBattleLoop();
 }
@@ -169,13 +176,14 @@ bool GameManager::IsTileOccupied(int x, int y) const
     return false;
 }
 
-void GameManager::DisplayFleetStatus() const 
+void GameManager::DisplayFleetStatus() const
 {
     std::cout << "\n--- TACTICAL STATUS ---\n";
     for (const Ship* ship : ships) {
         if (!ship->IsDestroyed()) {
             std::string faction = ship->IsPlayer() ? "[PLAYER]" : "[ENEMY] ";
             std::cout << faction << " " << ship->GetName()
+                << " [" << ship->GetShipClass() << "]"
                 << " (" << ship->GetSymbol() << ") | Pos: "
                 << FormatCoord(ship->GetX(), ship->GetY())
                 << " | Hull: " << ship->GetHullHP()
@@ -184,6 +192,8 @@ void GameManager::DisplayFleetStatus() const
                 << " | Wpn: " << ship->GetWeapon().GetName()
                 << " (Dmg " << ship->GetWeapon().GetDamage()
                 << ", Rng " << ship->GetWeapon().GetRange() << ")\n";
+
+            std::cout << "         Passive: " << ship->GetPassiveAbility() << "\n";
         }
     }
 }
