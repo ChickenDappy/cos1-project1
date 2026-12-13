@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdlib>
+#include <queue>
 
 GameManager::GameManager()
     : sector(10, 10), isRunning(true), currentTurn(1), currentWave(1), maxWaves(3) {}
@@ -75,7 +76,8 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
         std::getline(std::cin, input);
 
         // Allow the player to cancel out of a move
-        if (input == "c" || input == "C") {
+        if (input == "X" || input == "x")
+        {
             return false;
         }
 
@@ -304,38 +306,92 @@ void GameManager::DisplayFleetStatus() const
     }
 }
 
-bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY) 
+int GameManager::CalculatePathDistance(int startX, int startY, int targetX, int targetY) const
 {
-    int distance = CalculateDistance(ship->GetX(), ship->GetY(), targetX, targetY);
+    if (startX == targetX && startY == targetY)
+    {
+        return 0;
+    }
+
+    std::vector<std::vector<int>> dist(10, std::vector<int>(10, -1));
+    std::queue<std::pair<int, int>> q;
+
+    dist[startY][startX] = 0;
+    q.push({ startX, startY });
+
+    const int dx[4] = { 0, 0, -1, 1 };
+    const int dy[4] = { -1, 1, 0, 0 };
+
+    while (!q.empty())
+    {
+        auto current = q.front();
+        q.pop();
+
+        int cx = current.first;
+        int cy = current.second;
+
+        for (int dir = 0; dir < 4; ++dir)
+        {
+            int nx = cx + dx[dir];
+            int ny = cy + dy[dir];
+
+            // Open space ('.') guarantees in-bounds and no asteroid
+            if (sector.GetTile(nx, ny) == '.' && !IsTileOccupied(nx, ny) && dist[ny][nx] == -1)
+            {
+                dist[ny][nx] = dist[cy][cx] + 1;
+                if (nx == targetX && ny == targetY)
+                {
+                    return dist[ny][nx];
+                }
+                q.push({ nx, ny });
+            }
+        }
+    }
+
+    return -1; // No valid path (completely boxed in)
+}
+
+bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY)
+{
     std::string targetLabel = FormatCoord(targetX, targetY);
 
-    if (distance == 0) 
+    if (ship->GetX() == targetX && ship->GetY() == targetY)
     {
         lastMessage = "Move rejected: " + ship->GetName() + " is already at " + targetLabel + ".";
         return false;
     }
 
-    if (distance > ship->GetMoveRange()) 
-    {
-        lastMessage = "Move rejected: " + targetLabel + " is " + std::to_string(distance)
-            + " tiles away (max range: " + std::to_string(ship->GetMoveRange()) + ").";
-        return false;
-    }
-
-    if (sector.GetTile(targetX, targetY) == '#') 
+    if (sector.GetTile(targetX, targetY) == '#')
     {
         lastMessage = "Move rejected: " + targetLabel + " is blocked by an asteroid (#).";
         return false;
     }
 
-    if (IsTileOccupied(targetX, targetY)) 
+    if (IsTileOccupied(targetX, targetY))
     {
         lastMessage = "Move rejected: " + targetLabel + " is already occupied by another ship.";
         return false;
     }
 
+    int pathDistance = CalculatePathDistance(ship->GetX(), ship->GetY(), targetX, targetY);
+
+    if (pathDistance == -1)
+    {
+        lastMessage = "Move rejected: no clear flight path to " + targetLabel + ".";
+        return false;
+    }
+
+    if (pathDistance > ship->GetMoveRange())
+    {
+        lastMessage = "Move rejected: route to " + targetLabel + " takes "
+            + std::to_string(pathDistance) + " steps (max range: "
+            + std::to_string(ship->GetMoveRange()) + ").";
+        return false;
+    }
+
     ship->SetPosition(targetX, targetY);
-    lastMessage = ship->GetName() + " moved to " + targetLabel + ".";
+    lastMessage = ship->GetName() + " moved to " + targetLabel
+        + " (" + std::to_string(pathDistance) + " steps).";
     return true;
 }
 
@@ -465,7 +521,7 @@ bool GameManager::HandlePlayerTurn()
                 RenderBattlefield();
                 int targetX = 0;
                 int targetY = 0;
-                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'C' to cancel: ", targetX, targetY)) 
+                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY)) 
                 {
                     if (TryMoveShip(selectedShip, targetX, targetY)) 
                     {

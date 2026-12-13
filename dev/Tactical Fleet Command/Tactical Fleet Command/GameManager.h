@@ -30,6 +30,7 @@ private:
     bool HandlePlayerTurn();
     bool TryMoveShip(Ship* ship, int targetX, int targetY);
     int CalculateDistance(int x1, int y1, int x2, int y2) const;
+    int CalculatePathDistance(int startX, int startY, int targetX, int targetY) const;
     bool IsTileOccupied(int x, int y) const;
 
     bool HandlePlayerAttack(Ship* attacker);
