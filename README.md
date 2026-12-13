@@ -45,7 +45,26 @@ Before Week 3 begins, I will review every class and method in detail so I can ex
 
 ### Week 3
 
-Stay tuned, this stand up is coming soon...
+
+### Overview
+This week I completed Milestone 3 for Tactical Fleet Command, expanding the game with distinct ship classes, a 3-wave escalating campaign system with between-wave shield recovery, a color-coded Tactical HUD, and a refactoring and edge-case testing pass across `GameManager`.
+
+### Improvements
+- Implemented the 3-wave campaign loop (`SpawnEnemyWave`, `FindOpenSpawnTile`) with a `+25` shield recharge for surviving player ships between waves.
+- Built a `ConsoleColor` utility to color-code `SectorGrid` and split `DisplayFleetStatus()` into Player and Enemy fleets with dynamic hull-health colors.
+- Refactored `GameManager` by extracting `GetLivingShips()` and `MoveEnemyTowardTarget()` to remove duplicated loops and simplify `HandleEnemyTurn()`.
+- Added BFS pathfinding (`CalculatePathDistance`) to `TryMoveShip()` so ships route around asteroids and occupied tiles, and changed the move-cancel key from `C` to `X`.
+
+### Challenges
+- Earlier movement validation relied on Manhattan distance, allowing ships to clip over asteroids and other ships. Switching to a BFS step-count check fixed the clipping and made blocked routes report accurately.
+- Keeping `GameManager` maintainable as wave logic, HUD rendering, and AI grew together. Breaking the refactor into smaller, focused commits kept every change easy to test.
+
+### Accomplishments
+- Leveled up on modular C++ refactoring and graph-based grid movement (BFS) while keeping platform-specific Windows console code isolated from core game classes.
+- Applied peer feedback to plan cleaner separation of concerns (moving reusable input/formatting helpers into a utility namespace and decoupling AI/pathfinding as the project grows).
+
+### Next Steps
+For Week 4, I plan to decouple input/formatting and pathfinding utilities based on this week's feedback, run final balance and edge-case tests across all three waves (including boxed-in AI scenarios), and prepare the project for final submission.
 
 ### Week 4
 

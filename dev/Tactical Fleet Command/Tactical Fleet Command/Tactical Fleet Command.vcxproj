@@ -139,16 +139,20 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="ConsoleColor.cpp" />
     <ClCompile Include="GameManager.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="SectorGrid.cpp" />
     <ClCompile Include="Ship.cpp" />
+    <ClCompile Include="ShipClasses.cpp" />
     <ClCompile Include="WeaponSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ConsoleColor.h" />
     <ClInclude Include="GameManager.h" />
     <ClInclude Include="SectorGrid.h" />
     <ClInclude Include="Ship.h" />
+    <ClInclude Include="ShipClasses.h" />
     <ClInclude Include="WeaponSystem.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

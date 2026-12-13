@@ -11,6 +11,7 @@ protected:
     int y;
     int hullHP;
     int shields;
+    int maxShields;
     int moveRange;
     char symbol;
     WeaponSystem weapon;
@@ -31,7 +32,12 @@ public:
     bool IsDestroyed() const;
 
     void SetPosition(int newX, int newY);
-    void TakeDamage(int amount);
+    virtual void TakeDamage(int amount);
 
     const WeaponSystem& GetWeapon() const;
+
+    virtual std::string GetShipClass() const;
+    virtual std::string GetPassiveAbility() const;
+
+    void RestoreShields(int amount);
 };
