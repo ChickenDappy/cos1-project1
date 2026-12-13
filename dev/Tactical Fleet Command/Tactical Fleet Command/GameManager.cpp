@@ -380,14 +380,12 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
     int weaponRange = attacker->GetWeapon().GetRange();
     std::vector<Ship*> targetsInRange;
 
-    for (Ship* ship : ships) 
+    for (Ship* ship : GetLivingShips(false))
     {
-        if (!ship->IsPlayer() && !ship->IsDestroyed()) 
+        int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), ship->GetX(), ship->GetY());
+        if (dist <= weaponRange)
         {
-            int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), ship->GetX(), ship->GetY());
-            if (dist <= weaponRange) {
-                targetsInRange.push_back(ship);
-            }
+            targetsInRange.push_back(ship);
         }
     }
 
@@ -425,13 +423,7 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
 
 bool GameManager::HandlePlayerTurn() 
 {
-    std::vector<Ship*> playerShips;
-    for (Ship* ship : ships) {
-        if (ship->IsPlayer() && !ship->IsDestroyed()) 
-        {
-            playerShips.push_back(ship);
-        }
-    }
+    std::vector<Ship*> playerShips = GetLivingShips(true);
 
     if (playerShips.empty()) 
     {
@@ -510,21 +502,18 @@ bool GameManager::HandlePlayerTurn()
     return true;
 }
 
-Ship* GameManager::FindNearestPlayerShip(const Ship* enemy) const 
+Ship* GameManager::FindNearestPlayerShip(const Ship* enemy) const
 {
     Ship* nearest = nullptr;
     int minDist = 0;
 
-    for (Ship* ship : ships) 
+    for (Ship* ship : GetLivingShips(true))
     {
-        if (ship->IsPlayer() && !ship->IsDestroyed()) 
+        int dist = CalculateDistance(enemy->GetX(), enemy->GetY(), ship->GetX(), ship->GetY());
+        if (nearest == nullptr || dist < minDist)
         {
-            int dist = CalculateDistance(enemy->GetX(), enemy->GetY(), ship->GetX(), ship->GetY());
-            if (nearest == nullptr || dist < minDist) 
-            {
-                nearest = ship;
-                minDist = dist;
-            }
+            nearest = ship;
+            minDist = dist;
         }
     }
 
@@ -625,16 +614,22 @@ void GameManager::HandleEnemyTurn()
     lastMessage = turnLog;
 }
 
-bool GameManager::HasLivingShips(bool playerTeam) const
+std::vector<Ship*> GameManager::GetLivingShips(bool playerTeam) const
 {
-    for (const Ship* ship : ships)
+    std::vector<Ship*> living;
+    for (Ship* ship : ships)
     {
         if (ship->IsPlayer() == playerTeam && !ship->IsDestroyed())
         {
-            return true;
+            living.push_back(ship);
         }
     }
-    return false;
+    return living;
+}
+
+bool GameManager::HasLivingShips(bool playerTeam) const
+{
+    return !GetLivingShips(playerTeam).empty();
 }
 
 bool GameManager::CheckBattleOutcome()
@@ -660,12 +655,9 @@ bool GameManager::CheckBattleOutcome()
             currentWave++;
 
             // Recharge surviving player ships' shields between waves
-            for (Ship* ship : ships)
+            for (Ship* ship : GetLivingShips(true))
             {
-                if (ship->IsPlayer() && !ship->IsDestroyed())
-                {
-                    ship->RestoreShields(25);
-                }
+                ship->RestoreShields(25);
             }
 
             SyncGrid();
