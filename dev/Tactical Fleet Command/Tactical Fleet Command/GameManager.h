@@ -38,6 +38,7 @@ private:
 
     void HandleEnemyTurn();
     Ship* FindNearestPlayerShip(const Ship* enemy) const;
+    bool MoveEnemyTowardTarget(Ship* enemy, const Ship* target);
 
     bool HasLivingShips(bool playerTeam) const;
     bool CheckBattleOutcome();

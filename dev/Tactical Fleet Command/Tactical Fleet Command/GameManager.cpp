@@ -520,20 +520,57 @@ Ship* GameManager::FindNearestPlayerShip(const Ship* enemy) const
     return nearest;
 }
 
-void GameManager::HandleEnemyTurn() 
+bool GameManager::MoveEnemyTowardTarget(Ship* enemy, const Ship* target)
 {
-    SyncGrid();
+    const int dx[4] = { 0, 0, -1, 1 };
+    const int dy[4] = { -1, 1, 0, 0 };
+    bool moved = false;
 
-    std::vector<Ship*> enemyShips;
-    for (Ship* ship : ships) 
+    for (int step = 0; step < enemy->GetMoveRange(); ++step)
     {
-        if (!ship->IsPlayer() && !ship->IsDestroyed()) 
+        int bestX = enemy->GetX();
+        int bestY = enemy->GetY();
+        int bestDist = CalculateDistance(enemy->GetX(), enemy->GetY(), target->GetX(), target->GetY());
+
+        for (int dir = 0; dir < 4; ++dir)
         {
-            enemyShips.push_back(ship);
+            int nextX = enemy->GetX() + dx[dir];
+            int nextY = enemy->GetY() + dy[dir];
+
+            // Open space ('.') guarantees in-bounds and no asteroid
+            if (sector.GetTile(nextX, nextY) == '.' && !IsTileOccupied(nextX, nextY))
+            {
+                int candidateDist = CalculateDistance(nextX, nextY, target->GetX(), target->GetY());
+                if (candidateDist < bestDist)
+                {
+                    bestDist = candidateDist;
+                    bestX = nextX;
+                    bestY = nextY;
+                }
+            }
+        }
+
+        if (bestX != enemy->GetX() || bestY != enemy->GetY())
+        {
+            enemy->SetPosition(bestX, bestY);
+            moved = true;
+            SyncGrid();
+        }
+        else
+        {
+            break; // Path blocked by asteroids or ships
         }
     }
 
-    if (enemyShips.empty()) 
+    return moved;
+}
+
+void GameManager::HandleEnemyTurn()
+{
+    SyncGrid();
+
+    std::vector<Ship*> enemyShips = GetLivingShips(false);
+    if (enemyShips.empty())
     {
         return;
     }
@@ -541,73 +578,31 @@ void GameManager::HandleEnemyTurn()
     // Preserve the player's action message so both turns appear in the status banner
     std::string turnLog = lastMessage;
 
-    const int dx[4] = { 0, 0, -1, 1 };
-    const int dy[4] = { -1, 1, 0, 0 };
-
-    for (Ship* enemy : enemyShips) 
+    for (Ship* enemy : enemyShips)
     {
         Ship* target = FindNearestPlayerShip(enemy);
-        if (target == nullptr) 
+        if (target == nullptr)
         {
             break;
         }
 
         int dist = CalculateDistance(enemy->GetX(), enemy->GetY(), target->GetX(), target->GetY());
 
-        // If a player ship is within weapon range, open fire
-        if (dist <= enemy->GetWeapon().GetRange()) 
+        if (dist <= enemy->GetWeapon().GetRange())
         {
             FireWeapon(enemy, target);
             turnLog += "\n[ENEMY] " + lastMessage;
             RemoveDestroyedShips();
             SyncGrid();
         }
-        // Otherwise, advance step-by-step toward the nearest player ship
-        else {
-            bool moved = false;
-            for (int step = 0; step < enemy->GetMoveRange(); ++step) 
-            {
-                int currentDist = CalculateDistance(enemy->GetX(), enemy->GetY(), target->GetX(), target->GetY());
-                int bestX = enemy->GetX();
-                int bestY = enemy->GetY();
-                int bestDist = currentDist;
-
-                for (int dir = 0; dir < 4; ++dir) {
-                    int nextX = enemy->GetX() + dx[dir];
-                    int nextY = enemy->GetY() + dy[dir];
-
-                    // Open space ('.') guarantees in-bounds and no asteroid
-                    if (sector.GetTile(nextX, nextY) == '.' && !IsTileOccupied(nextX, nextY)) 
-                    {
-                        int candidateDist = CalculateDistance(nextX, nextY, target->GetX(), target->GetY());
-                        if (candidateDist < bestDist) 
-                        {
-                            bestDist = candidateDist;
-                            bestX = nextX;
-                            bestY = nextY;
-                        }
-                    }
-                }
-
-                if (bestX != enemy->GetX() || bestY != enemy->GetY()) 
-                {
-                    enemy->SetPosition(bestX, bestY);
-                    moved = true;
-                    SyncGrid();
-                }
-                else 
-                {
-                    break; // Path blocked by asteroids or ships
-                }
-            }
-
-            if (moved) {
-                turnLog += "\n[ENEMY] " + enemy->GetName() + " advanced to "
-                    + FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
-            }
-            else {
-                turnLog += "\n[ENEMY] " + enemy->GetName() + " held position (path blocked).";
-            }
+        else if (MoveEnemyTowardTarget(enemy, target))
+        {
+            turnLog += "\n[ENEMY] " + enemy->GetName() + " advanced to "
+                + FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
+        }
+        else
+        {
+            turnLog += "\n[ENEMY] " + enemy->GetName() + " held position (path blocked).";
         }
     }
 
