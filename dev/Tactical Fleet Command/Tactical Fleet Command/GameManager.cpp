@@ -1,5 +1,6 @@
 #include "GameManager.h"
 #include "ShipClasses.h"
+#include "ConsoleColor.h"
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
@@ -134,14 +135,30 @@ void GameManager::RenderBattlefield()
 {
     system("cls");
     SyncGrid();
-    std::cout << "========== WAVE " << currentWave << "/" << maxWaves
-        << " | TURN " << currentTurn << " ==========\n";
+
+    ConsoleColor::Set(ConsoleColor::Cyan);
+    std::cout << "========================================================\n";
+    std::cout << "   TACTICAL FLEET COMMAND  |  WAVE " << currentWave << "/" << maxWaves
+        << "  |  TURN " << currentTurn << "\n";
+    std::cout << "========================================================\n";
+    ConsoleColor::Reset();
+
     sector.Render();
-    std::cout << "Legend: I/D/C = Player Fleet | i/d/c = Enemy Fleet | # = Asteroid | . = Open Space\n";
+
+    std::cout << "Legend: ";
+    ConsoleColor::Set(ConsoleColor::Cyan);   std::cout << "I/D/C"; ConsoleColor::Reset(); std::cout << " = Player | ";
+    ConsoleColor::Set(ConsoleColor::Red);    std::cout << "i/d/c"; ConsoleColor::Reset(); std::cout << " = Enemy | ";
+    ConsoleColor::Set(ConsoleColor::Yellow); std::cout << "#";     ConsoleColor::Reset(); std::cout << " = Asteroid | ";
+    ConsoleColor::Set(ConsoleColor::DarkGray); std::cout << ".";   ConsoleColor::Reset(); std::cout << " = Open Space\n";
+
     DisplayFleetStatus();
 
-    if (!lastMessage.empty()) {
-        std::cout << "\n[STATUS] " << lastMessage << "\n";
+    if (!lastMessage.empty())
+    {
+        ConsoleColor::Set(ConsoleColor::Yellow);
+        std::cout << "\n[COMBAT LOG]\n";
+        ConsoleColor::Reset();
+        std::cout << lastMessage << "\n";
     }
 }
 
@@ -232,22 +249,57 @@ bool GameManager::IsTileOccupied(int x, int y) const
 
 void GameManager::DisplayFleetStatus() const
 {
-    std::cout << "\n--- TACTICAL STATUS ---\n";
-    for (const Ship* ship : ships) {
-        if (!ship->IsDestroyed()) {
-            std::string faction = ship->IsPlayer() ? "[PLAYER]" : "[ENEMY] ";
-            std::cout << faction << " " << ship->GetName()
-                << " [" << ship->GetShipClass() << "]"
-                << " (" << ship->GetSymbol() << ") | Pos: "
-                << FormatCoord(ship->GetX(), ship->GetY())
-                << " | Hull: " << ship->GetHullHP()
-                << " | Shields: " << ship->GetShields()
-                << " | Move: " << ship->GetMoveRange()
-                << " | Wpn: " << ship->GetWeapon().GetName()
-                << " (Dmg " << ship->GetWeapon().GetDamage()
-                << ", Rng " << ship->GetWeapon().GetRange() << ")\n";
+    auto printShipRow = [this](const Ship* ship)
+    {
+        ConsoleColor::Set(ship->IsPlayer() ? ConsoleColor::Cyan : ConsoleColor::Red);
+        std::cout << "  [" << ship->GetSymbol() << "] " << ship->GetName();
+        ConsoleColor::Reset();
 
-            std::cout << "         Passive: " << ship->GetPassiveAbility() << "\n";
+        std::cout << " (" << ship->GetShipClass() << ") @ "
+            << FormatCoord(ship->GetX(), ship->GetY()) << " | Hull: ";
+
+        // Color-code hull health (Green = healthy, Yellow = damaged, Red = critical)
+        int hp = ship->GetHullHP();
+        if (hp <= 30)      ConsoleColor::Set(ConsoleColor::Red);
+        else if (hp <= 60) ConsoleColor::Set(ConsoleColor::Yellow);
+        else               ConsoleColor::Set(ConsoleColor::Green);
+        std::cout << hp;
+        ConsoleColor::Reset();
+
+        std::cout << " | Shields: ";
+        ConsoleColor::Set(ConsoleColor::Cyan);
+        std::cout << ship->GetShields();
+        ConsoleColor::Reset();
+
+        std::cout << " | Mov: " << ship->GetMoveRange()
+            << " | " << ship->GetWeapon().GetName()
+            << " (" << ship->GetWeapon().GetDamage() << " dmg, rng "
+            << ship->GetWeapon().GetRange() << ")\n";
+
+        ConsoleColor::Set(ConsoleColor::DarkGray);
+        std::cout << "      Passive: " << ship->GetPassiveAbility() << "\n";
+        ConsoleColor::Reset();
+    };
+
+    ConsoleColor::Set(ConsoleColor::Cyan);
+    std::cout << "\n--- PLAYER FLEET ---\n";
+    ConsoleColor::Reset();
+    for (const Ship* ship : ships)
+    {
+        if (ship->IsPlayer() && !ship->IsDestroyed())
+        {
+            printShipRow(ship);
+        }
+    }
+
+    ConsoleColor::Set(ConsoleColor::Red);
+    std::cout << "\n--- ENEMY FLEET ---\n";
+    ConsoleColor::Reset();
+    for (const Ship* ship : ships)
+    {
+        if (!ship->IsPlayer() && !ship->IsDestroyed())
+        {
+            printShipRow(ship);
         }
     }
 }
