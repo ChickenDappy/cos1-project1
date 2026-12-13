@@ -41,6 +41,12 @@ private:
     bool HasLivingShips(bool playerTeam) const;
     bool CheckBattleOutcome();
 
+    int currentWave;
+    int maxWaves;
+
+    bool FindOpenSpawnTile(int preferredX, int preferredY, int& outX, int& outY) const;
+    void SpawnEnemyWave(int waveNumber);
+
 public:
     GameManager();
     ~GameManager();

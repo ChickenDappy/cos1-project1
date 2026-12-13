@@ -11,6 +11,7 @@ protected:
     int y;
     int hullHP;
     int shields;
+    int maxShields;
     int moveRange;
     char symbol;
     WeaponSystem weapon;
@@ -37,4 +38,6 @@ public:
 
     virtual std::string GetShipClass() const;
     virtual std::string GetPassiveAbility() const;
+
+    void RestoreShields(int amount);
 };

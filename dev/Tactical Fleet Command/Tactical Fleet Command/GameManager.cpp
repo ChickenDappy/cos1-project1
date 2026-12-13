@@ -6,7 +6,8 @@
 #include <cctype>
 #include <cstdlib>
 
-GameManager::GameManager() : sector(10, 10), isRunning(true), currentTurn(1) {}
+GameManager::GameManager()
+    : sector(10, 10), isRunning(true), currentTurn(1), currentWave(1), maxWaves(3) {}
 
 GameManager::~GameManager() 
 {
@@ -129,13 +130,14 @@ void GameManager::SyncGrid()
     }
 }
 
-void GameManager::RenderBattlefield() 
+void GameManager::RenderBattlefield()
 {
     system("cls");
     SyncGrid();
-    std::cout << "========== TURN " << currentTurn << " ==========\n";
+    std::cout << "========== WAVE " << currentWave << "/" << maxWaves
+        << " | TURN " << currentTurn << " ==========\n";
     sector.Render();
-    std::cout << "Legend: P = Player Ship | E = Enemy Ship | # = Asteroid | . = Open Space\n";
+    std::cout << "Legend: I/D/C = Player Fleet | i/d/c = Enemy Fleet | # = Asteroid | . = Open Space\n";
     DisplayFleetStatus();
 
     if (!lastMessage.empty()) {
@@ -143,19 +145,71 @@ void GameManager::RenderBattlefield()
     }
 }
 
-void GameManager::StartNewCampaign() 
+bool GameManager::FindOpenSpawnTile(int preferredX, int preferredY, int& outX, int& outY) const
+{
+    if (sector.GetTile(preferredX, preferredY) == '.' && !IsTileOccupied(preferredX, preferredY))
+    {
+        outX = preferredX;
+        outY = preferredY;
+        return true;
+    }
+
+    // Fallback: scan the right half of the map for an open tile
+    for (int x = 9; x >= 5; --x)
+    {
+        for (int y = 0; y < 10; ++y)
+        {
+            if (sector.GetTile(x, y) == '.' && !IsTileOccupied(x, y))
+            {
+                outX = x;
+                outY = y;
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+void GameManager::SpawnEnemyWave(int waveNumber)
+{
+    int sx = 0, sy = 0;
+
+    if (waveNumber == 1)
+    {
+        // Wave 1: Recon Patrol
+        if (FindOpenSpawnTile(8, 2, sx, sy)) ships.push_back(new Interceptor("Raider-01", false, sx, sy));
+        if (FindOpenSpawnTile(8, 7, sx, sy)) ships.push_back(new Interceptor("Raider-02", false, sx, sy));
+    }
+    else if (waveNumber == 2)
+    {
+        // Wave 2: Assault Squadron
+        if (FindOpenSpawnTile(8, 2, sx, sy)) ships.push_back(new Interceptor("Viper-01", false, sx, sy));
+        if (FindOpenSpawnTile(8, 5, sx, sy)) ships.push_back(new Destroyer("Corsair-02", false, sx, sy));
+        if (FindOpenSpawnTile(8, 8, sx, sy)) ships.push_back(new Cruiser("Dreadnought-03", false, sx, sy));
+    }
+    else
+    {
+        // Wave 3: Heavy Armada
+        if (FindOpenSpawnTile(8, 2, sx, sy)) ships.push_back(new Destroyer("Executioner-01", false, sx, sy));
+        if (FindOpenSpawnTile(8, 5, sx, sy)) ships.push_back(new Cruiser("Flagship-Omega", false, sx, sy));
+        if (FindOpenSpawnTile(8, 8, sx, sy)) ships.push_back(new Destroyer("Executioner-02", false, sx, sy));
+    }
+}
+
+void GameManager::StartNewCampaign()
 {
     ClearShips();
+    currentWave = 1;
 
     // Player Fleet (uppercase symbols: I, D, C)
     ships.push_back(new Interceptor("USS Dart", true, 1, 2));
     ships.push_back(new Destroyer("USS Vanguard", true, 1, 5));
     ships.push_back(new Cruiser("USS Titan", true, 1, 8));
 
-    // Enemy Fleet (lowercase symbols: i, d, c)
-    ships.push_back(new Interceptor("Raider-01", false, 8, 2));
-    ships.push_back(new Destroyer("Corsair-02", false, 8, 5));
-    ships.push_back(new Cruiser("Dreadnought-03", false, 8, 8));
+    // Place asteroids on the grid first, then spawn Wave 1 enemies
+    SyncGrid();
+    SpawnEnemyWave(currentWave);
 
     RunBattleLoop();
 }
@@ -533,12 +587,12 @@ bool GameManager::HasLivingShips(bool playerTeam) const
 
 bool GameManager::CheckBattleOutcome()
 {
-    if (!HasLivingShips(false))
+    if (!HasLivingShips(true))
     {
         RenderBattlefield();
         std::cout << "\n====================================\n";
-        std::cout << "  VICTORY! All enemy ships destroyed!\n";
-        std::cout << "  Sector cleared in " << currentTurn << " turns.\n";
+        std::cout << "  DEFEAT! Your fleet was destroyed on Wave " << currentWave << ".\n";
+        std::cout << "  You survived " << currentTurn << " turns.\n";
         std::cout << "====================================\n";
         std::cout << "Press Enter to return to the main menu...";
         std::string pause;
@@ -547,12 +601,35 @@ bool GameManager::CheckBattleOutcome()
         return true;
     }
 
-    if (!HasLivingShips(true))
+    if (!HasLivingShips(false))
     {
+        if (currentWave < maxWaves)
+        {
+            currentWave++;
+
+            // Recharge surviving player ships' shields between waves
+            for (Ship* ship : ships)
+            {
+                if (ship->IsPlayer() && !ship->IsDestroyed())
+                {
+                    ship->RestoreShields(25);
+                }
+            }
+
+            SyncGrid();
+            SpawnEnemyWave(currentWave);
+            SyncGrid();
+
+            lastMessage = "WAVE " + std::to_string(currentWave - 1)
+                + " CLEARED! Surviving ships recharged +25 shields. Wave "
+                + std::to_string(currentWave) + "/" + std::to_string(maxWaves) + " incoming!";
+            return false;
+        }
+
         RenderBattlefield();
         std::cout << "\n====================================\n";
-        std::cout << "  DEFEAT! Your fleet was destroyed.\n";
-        std::cout << "  You survived " << currentTurn << " turns.\n";
+        std::cout << "  VICTORY! All " << maxWaves << " enemy waves defeated!\n";
+        std::cout << "  Sector cleared in " << currentTurn << " turns.\n";
         std::cout << "====================================\n";
         std::cout << "Press Enter to return to the main menu...";
         std::string pause;
@@ -568,7 +645,7 @@ void GameManager::RunBattleLoop()
 {
     bool inBattle = true;
     currentTurn = 1;
-    lastMessage = "Battle stations! Select a ship to begin.";
+    lastMessage = "Wave 1/" + std::to_string(maxWaves) + " detected: Enemy Recon Patrol incoming!";
 
     while (inBattle)
     {
