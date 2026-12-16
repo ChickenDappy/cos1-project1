@@ -25,16 +25,20 @@ void GameManager::ClearShips()
     ships.clear();
 }
 
-int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal) 
+int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal)
 {
-    while (true) 
+    while (true)
     {
         std::cout << prompt;
         std::string input;
-        std::getline(std::cin, input);
+
+        if (!std::getline(std::cin, input))
+        {
+            throw std::runtime_error("Input stream closed.");
+        }
 
         try {
-            if (input.empty()) 
+            if (input.empty())
             {
                 throw std::invalid_argument("Empty input.");
             }
@@ -42,12 +46,12 @@ int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxV
             size_t pos = 0;
             int value = std::stoi(input, &pos);
 
-            if (pos != input.length()) 
+            if (pos != input.length())
             {
                 throw std::invalid_argument("Extra characters detected.");
             }
 
-            if (value < minVal || value > maxVal) 
+            if (value < minVal || value > maxVal)
             {
                 std::cout << "Please enter a number between " << minVal << " and " << maxVal << ".\n";
                 continue;
@@ -55,7 +59,7 @@ int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxV
 
             return value;
         }
-        catch (const std::exception&) 
+        catch (const std::exception&)
         {
             std::cout << "Invalid input. Please enter a valid whole number.\n";
         }
@@ -111,7 +115,7 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
         }
         catch (const std::exception&) 
         {
-            std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'C' to cancel.\n";
+            std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'X' to cancel.\n";
         }
     }
 }
