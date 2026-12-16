@@ -72,12 +72,17 @@ std::string GameManager::FormatCoord(int x, int y) const
     return std::string(1, col) + std::to_string(y + 1);
 }
 
-bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY) 
+bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY)
 {
-    while (true) {
+    while (true)
+    {
         std::cout << prompt;
         std::string input;
-        std::getline(std::cin, input);
+
+        if (!std::getline(std::cin, input))
+        {
+            throw std::runtime_error("Input stream closed.");
+        }
 
         // Allow the player to cancel out of a move
         if (input == "X" || input == "x")
@@ -85,18 +90,21 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
             return false;
         }
 
-        try {
-            if (input.length() < 2 || input.length() > 3) {
+        try
+        {
+            if (input.length() < 2 || input.length() > 3)
+            {
                 throw std::invalid_argument("Invalid length.");
             }
 
             char colChar = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
-            if (colChar < 'A' || colChar > 'J') {
+            if (colChar < 'A' || colChar > 'J')
+            {
                 throw std::out_of_range("Column out of range.");
             }
 
             std::string rowPart = input.substr(1);
-            if (!std::isdigit(static_cast<unsigned char>(rowPart[0]))) 
+            if (!std::isdigit(static_cast<unsigned char>(rowPart[0])))
             {
                 throw std::invalid_argument("Invalid row format.");
             }
@@ -104,7 +112,7 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
             size_t pos = 0;
             int rowNum = std::stoi(rowPart, &pos);
 
-            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10) 
+            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10)
             {
                 throw std::out_of_range("Row out of range.");
             }
@@ -113,7 +121,7 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
             outY = rowNum - 1;
             return true;
         }
-        catch (const std::exception&) 
+        catch (const std::exception&)
         {
             std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'X' to cancel.\n";
         }
