@@ -40,4 +40,7 @@ public:
     virtual std::string GetPassiveAbility() const;
 
     void RestoreShields(int amount);
+
+    void SetHullHP(int hp);
+    void SetShields(int shieldVal);
 };

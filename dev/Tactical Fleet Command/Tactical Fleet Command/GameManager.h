@@ -50,6 +50,9 @@ private:
     bool FindOpenSpawnTile(int preferredX, int preferredY, int& outX, int& outY) const;
     void SpawnEnemyWave(int waveNumber);
 
+    bool SaveBattleState(const std::string& filename = "savegame.txt");
+    bool LoadBattleState(const std::string& filename = "savegame.txt");
+
 public:
     GameManager();
     ~GameManager();

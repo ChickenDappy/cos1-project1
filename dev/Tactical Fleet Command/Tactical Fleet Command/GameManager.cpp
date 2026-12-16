@@ -7,6 +7,29 @@
 #include <cctype>
 #include <cstdlib>
 #include <queue>
+#include <fstream>
+#include <sstream>
+
+namespace
+{
+    int ParseStrictInt(const std::string& text)
+    {
+        if (text.empty())
+        {
+            throw std::invalid_argument("Empty numeric field.");
+        }
+
+        size_t pos = 0;
+        int value = std::stoi(text, &pos);
+
+        if (pos != text.length())
+        {
+            throw std::invalid_argument("Trailing characters in numeric field.");
+        }
+
+        return value;
+    }
+}
 
 GameManager::GameManager()
     : sector(10, 10), isRunning(true), currentTurn(1), currentWave(1), maxWaves(3) {}
@@ -489,21 +512,21 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
     return true;
 }
 
-bool GameManager::HandlePlayerTurn() 
+bool GameManager::HandlePlayerTurn()
 {
     std::vector<Ship*> playerShips = GetLivingShips(true);
 
-    if (playerShips.empty()) 
+    if (playerShips.empty())
     {
         return false;
     }
 
     bool turnComplete = false;
-    while (!turnComplete) 
+    while (!turnComplete)
     {
         RenderBattlefield(); // <-- Loop 1: Ship Selection
         std::cout << "\n--- SELECT SHIP ---\n";
-        for (size_t i = 0; i < playerShips.size(); ++i) 
+        for (size_t i = 0; i < playerShips.size(); ++i)
         {
             std::cout << (i + 1) << ". " << playerShips[i]->GetName()
                 << " at " << FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
@@ -513,7 +536,7 @@ bool GameManager::HandlePlayerTurn()
         Ship* selectedShip = playerShips[shipChoice - 1];
 
         bool backToShipSelect = false;
-        while (!turnComplete && !backToShipSelect) 
+        while (!turnComplete && !backToShipSelect)
         {
             RenderBattlefield(); // <-- Loop 2: Orders Menu
             std::cout << "\nOrders for " << selectedShip->GetName()
@@ -524,29 +547,33 @@ bool GameManager::HandlePlayerTurn()
                 << " | Range: " << selectedShip->GetWeapon().GetRange() << ")\n";
             std::cout << "3. Skip Turn\n";
             std::cout << "4. Choose Different Ship\n";
-            std::cout << "5. Retreat to Main Menu\n";
+            std::cout << "5. Save Battle\n";
+            std::cout << "6. Retreat to Main Menu\n";
 
-            int action = GetValidatedInt("Select action (1-5): ", 1, 5);
+            int action = GetValidatedInt("Select action (1-6): ", 1, 6);
 
-            switch (action) {
-            case 1: {
+            switch (action)
+            {
+            case 1:
+            {
                 RenderBattlefield();
                 int targetX = 0;
                 int targetY = 0;
-                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY)) 
+                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY))
                 {
-                    if (TryMoveShip(selectedShip, targetX, targetY)) 
+                    if (TryMoveShip(selectedShip, targetX, targetY))
                     {
                         turnComplete = true;
                     }
                 }
-                else {
+                else
+                {
                     lastMessage = "Move cancelled.";
                 }
                 break;
             }
             case 2:
-                if (HandlePlayerAttack(selectedShip)) 
+                if (HandlePlayerAttack(selectedShip))
                 {
                     turnComplete = true;
                 }
@@ -560,6 +587,9 @@ bool GameManager::HandlePlayerTurn()
                 backToShipSelect = true;
                 break;
             case 5:
+                SaveBattleState();
+                break;
+            case 6:
                 system("cls");
                 std::cout << "Retreating from sector...\n";
                 return false;
@@ -780,42 +810,284 @@ void GameManager::RunBattleLoop()
     }
 }
 
-void GameManager::ShowHowToPlay() {
+void GameManager::ShowHowToPlay() 
+{
     std::cout << "\n=== HOW TO PLAY ===\n";
     std::cout << "Command your fleet across the 2D sector grid using coordinates (A-J, 1-10).\n";
     std::cout << "Avoid asteroids (#), maneuver into range, and destroy all enemy ships (E).\n\n";
 }
 
-void GameManager::ShowMainMenu() {
-    std::cout << "\n=============================\n";
-    std::cout << "   TACTICAL FLEET COMMAND    \n";
-    std::cout << "=============================\n";
-    std::cout << "1. New Campaign\n";
-    std::cout << "2. Load Game (Coming in Week 4)\n";
+void GameManager::ShowMainMenu()
+{
+    std::cout << "\n=== TACTICAL FLEET COMMAND ===\n";
+    std::cout << "1. Start New Campaign\n";
+    std::cout << "2. Load Saved Battle\n";
     std::cout << "3. How to Play\n";
     std::cout << "4. Exit\n";
 
     int choice = GetValidatedInt("Select an option (1-4): ", 1, 4);
 
-    switch (choice) {
+    switch (choice)
+    {
     case 1:
         StartNewCampaign();
         break;
     case 2:
-        std::cout << "\nSave/Load functionality will be implemented in Milestone 4.\n";
+        if (LoadBattleState())
+        {
+            RunBattleLoop();
+        }
         break;
     case 3:
         ShowHowToPlay();
         break;
     case 4:
-        std::cout << "\nExiting Tactical Fleet Command. Fly safe, Commander.\n";
         isRunning = false;
+        std::cout << "Exiting Tactical Fleet Command.\n";
         break;
     }
 }
 
-void GameManager::Run() {
-    while (isRunning) {
+void GameManager::Run() 
+{
+    while (isRunning) 
+    {
         ShowMainMenu();
+    }
+}
+
+bool GameManager::SaveBattleState(const std::string& filename)
+{
+    std::ofstream outFile(filename);
+    if (!outFile.is_open())
+    {
+        lastMessage = "Error: Could not open save file for writing.";
+        return false;
+    }
+
+    outFile << "TFC_SAVE_V1\n";
+    outFile << "WAVE|" << currentWave << "|" << maxWaves << "\n";
+    outFile << "TURN|" << currentTurn << "\n";
+
+    std::vector<Ship*> livingShips;
+    for (Ship* ship : ships)
+    {
+        if (ship != nullptr && !ship->IsDestroyed())
+        {
+            livingShips.push_back(ship);
+        }
+    }
+
+    outFile << "SHIPS|" << livingShips.size() << "\n";
+
+    for (const Ship* ship : livingShips)
+    {
+        outFile << ship->GetShipClass() << "|"
+            << (ship->IsPlayer() ? 1 : 0) << "|"
+            << ship->GetName() << "|"
+            << ship->GetX() << "|"
+            << ship->GetY() << "|"
+            << ship->GetHullHP() << "|"
+            << ship->GetShields() << "\n";
+    }
+
+    if (!outFile.good())
+    {
+        lastMessage = "Error: Failed while writing save data.";
+        return false;
+    }
+
+    lastMessage = "Battle saved to " + filename + ".";
+    return true;
+}
+
+bool GameManager::LoadBattleState(const std::string& filename)
+{
+    std::ifstream inFile(filename);
+    if (!inFile.is_open())
+    {
+        std::cout << "\nNo saved battle found (" << filename << ").\n";
+        return false;
+    }
+
+    std::vector<Ship*> loadedShips;
+
+    try
+    {
+        std::string line;
+
+        // 1. Validate save header
+        if (!std::getline(inFile, line) || line != "TFC_SAVE_V1")
+        {
+            throw std::runtime_error("Invalid or unsupported save header.");
+        }
+
+        // Helper to split a pipe-delimited line
+        auto splitLine = [](const std::string& raw) -> std::vector<std::string>
+        {
+            std::vector<std::string> parts;
+            std::stringstream ss(raw);
+            std::string item;
+            while (std::getline(ss, item, '|'))
+            {
+                parts.push_back(item);
+            }
+            return parts;
+        };
+
+        // 2. Parse WAVE|currentWave|maxWaves
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing wave data.");
+        }
+        auto waveParts = splitLine(line);
+        if (waveParts.size() != 3 || waveParts[0] != "WAVE")
+        {
+            throw std::runtime_error("Malformed wave line.");
+        }
+        int loadedWave = ParseStrictInt(waveParts[1]);
+        int loadedMaxWaves = ParseStrictInt(waveParts[2]);
+        if (loadedMaxWaves < 1 || loadedWave < 1 || loadedWave > loadedMaxWaves)
+        {
+            throw std::runtime_error("Wave values out of valid range.");
+        }
+
+        // 3. Parse TURN|currentTurn
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing turn data.");
+        }
+        auto turnParts = splitLine(line);
+        if (turnParts.size() != 2 || turnParts[0] != "TURN")
+        {
+            throw std::runtime_error("Malformed turn line.");
+        }
+        int loadedTurn = ParseStrictInt(turnParts[1]);
+        if (loadedTurn < 1)
+        {
+            throw std::runtime_error("Turn number must be at least 1.");
+        }
+
+        // 4. Parse SHIPS|count
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing ship count.");
+        }
+        auto countParts = splitLine(line);
+        if (countParts.size() != 2 || countParts[0] != "SHIPS")
+        {
+            throw std::runtime_error("Malformed ship count line.");
+        }
+        int shipCount = ParseStrictInt(countParts[1]);
+        if (shipCount < 2 || shipCount > 20)
+        {
+            throw std::runtime_error("Ship count out of valid range.");
+        }
+
+        // 5. Parse each ship and validate coordinates / overlap
+        bool occupied[10][10] = {};
+        bool hasPlayer = false;
+        bool hasEnemy = false;
+
+        for (int i = 0; i < shipCount; ++i)
+        {
+            if (!std::getline(inFile, line))
+            {
+                throw std::runtime_error("Unexpected end of file while reading ships.");
+            }
+
+            auto parts = splitLine(line);
+            if (parts.size() != 7)
+            {
+                throw std::runtime_error("Malformed ship entry.");
+            }
+
+            const std::string& shipClass = parts[0];
+            int teamFlag = ParseStrictInt(parts[1]);
+            const std::string& shipName = parts[2];
+            int x = ParseStrictInt(parts[3]);
+            int y = ParseStrictInt(parts[4]);
+            int hp = ParseStrictInt(parts[5]);
+            int shieldVal = ParseStrictInt(parts[6]);
+
+            if ((teamFlag != 0 && teamFlag != 1) || shipName.empty())
+            {
+                throw std::runtime_error("Invalid ship team or name.");
+            }
+
+            if (!sector.IsValidPosition(x, y) || occupied[y][x])
+            {
+                throw std::runtime_error("Ship coordinate out of bounds or overlapping.");
+            }
+
+            if (hp <= 0 || shieldVal < 0)
+            {
+                throw std::runtime_error("Invalid hull HP or shield value.");
+            }
+
+            bool isPlayerTeam = (teamFlag == 1);
+            Ship* newShip = nullptr;
+
+            // Match your exact subclass constructor signatures here:
+            if (shipClass == "Interceptor")
+            {
+                newShip = new Interceptor(shipName, isPlayerTeam, x, y);
+            }
+            else if (shipClass == "Destroyer")
+            {
+                newShip = new Destroyer(shipName, isPlayerTeam, x, y);
+            }
+            else if (shipClass == "Cruiser")
+            {
+                newShip = new Cruiser(shipName, isPlayerTeam, x, y);
+            }
+            else
+            {
+                throw std::runtime_error("Unknown ship class: " + shipClass);
+            }
+
+            newShip->SetHullHP(hp);
+            newShip->SetShields(shieldVal);
+            loadedShips.push_back(newShip);
+            occupied[y][x] = true;
+
+            if (isPlayerTeam)
+            {
+                hasPlayer = true;
+            }
+            else
+            {
+                hasEnemy = true;
+            }
+        }
+
+        if (!hasPlayer || !hasEnemy)
+        {
+            throw std::runtime_error("Save file must contain both player and enemy ships.");
+        }
+
+        // 6. Commit loaded state only after everything validates cleanly
+        ClearShips();
+        ships = std::move(loadedShips);
+        currentWave = loadedWave;
+        maxWaves = loadedMaxWaves;
+        currentTurn = loadedTurn;
+        lastMessage = "Saved battle loaded (Wave " + std::to_string(currentWave) +
+            ", Turn " + std::to_string(currentTurn) + ").";
+        SyncGrid();
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        // Clean up any ships allocated before the error
+        for (Ship* ship : loadedShips)
+        {
+            delete ship;
+        }
+        loadedShips.clear();
+
+        std::cout << "\nFailed to load save file (corrupted or invalid data): "
+            << e.what() << "\n";
+        return false;
     }
 }

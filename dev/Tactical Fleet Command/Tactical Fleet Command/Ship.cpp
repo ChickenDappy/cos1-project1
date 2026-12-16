@@ -47,3 +47,24 @@ void Ship::RestoreShields(int amount)
         shields = maxShields;
     }
 }
+
+void Ship::SetHullHP(int hp)
+{
+    hullHP = (hp < 0) ? 0 : hp;
+}
+
+void Ship::SetShields(int shieldVal)
+{
+    if (shieldVal < 0)
+    {
+        shields = 0;
+    }
+    else if (shieldVal > maxShields)
+    {
+        shields = maxShields;
+    }
+    else
+    {
+        shields = shieldVal;
+    }
+}
