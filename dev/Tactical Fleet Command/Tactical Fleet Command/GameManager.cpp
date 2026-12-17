@@ -9,6 +9,7 @@
 #include <queue>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace
 {
@@ -151,18 +152,66 @@ bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, i
     }
 }
 
-void GameManager::SyncGrid() 
+void GameManager::SyncGrid()
 {
     sector.ClearGrid();
 
-    // Sample asteroids
-    sector.SetTile(4, 4, '#');
-    sector.SetTile(5, 4, '#');
-    sector.SetTile(4, 5, '#');
+    // Wave-specific asteroid fields (keeps spawn lanes A-B and I-J clear)
+    std::vector<std::pair<int, int>> asteroids;
 
-    for (const Ship* ship : ships) 
+    if (currentWave == 1)
     {
-        if (!ship->IsDestroyed()) {
+        // Wave 1: Scattered Belt (8 asteroids - center cover + flank lanes)
+        asteroids = {
+            { 4, 1 },{ 5, 1 },
+            { 3, 4 },{ 4, 4 },
+            { 5, 5 },{ 6, 5 },
+            { 4, 8 },{ 5, 8 }
+        };
+    }
+    else if (currentWave == 2)
+    {
+        // Wave 2: Twin Ridges (10 asteroids - forces center gap or outer flanks)
+        asteroids = {
+            { 4, 1 },{ 4, 2 },{ 4, 3 },
+            { 5, 6 },{ 5, 7 },{ 5, 8 },
+            { 2, 4 },{ 2, 5 },
+            { 7, 4 },{ 7, 5 }
+        };
+    }
+    else
+    {
+        // Wave 3: Debris Field (12 asteroids - tight tactical corridors)
+        asteroids = {
+            { 3, 1 },{ 6, 1 },
+            { 4, 2 },{ 5, 2 },
+            { 2, 4 },{ 7, 4 },
+            { 4, 5 },{ 5, 5 },
+            { 2, 6 },{ 7, 6 },
+            { 3, 8 },{ 6, 8 }
+        };
+    }
+
+    for (const auto& pos : asteroids)
+    {
+        sector.SetTile(pos.first, pos.second, '#');
+    }
+
+    // Place living ships on top of the grid (nudge off any new wave asteroid)
+    for (Ship* ship : ships)
+    {
+        if (ship != nullptr && !ship->IsDestroyed())
+        {
+            if (sector.GetTile(ship->GetX(), ship->GetY()) == '#')
+            {
+                int safeX = ship->GetX();
+                int safeY = ship->GetY();
+                if (FindOpenSpawnTile(safeX, safeY, safeX, safeY))
+                {
+                    ship->SetPosition(safeX, safeY);
+                }
+            }
+
             sector.SetTile(ship->GetX(), ship->GetY(), ship->GetSymbol());
         }
     }

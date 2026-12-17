@@ -6,6 +6,51 @@ Jared Strickland
 
 Hello my name is Jared. I am a student from Maryland. The purpose of this repository is to practice development using version control. This work will help me begin to build a portfolio of skills and accomplishment that can be shared in the future.
 
+
+## Gameplay Preview
+
+========================================================
+   TACTICAL FLEET COMMAND  |  WAVE 1/3  |  TURN 1
+========================================================
+
+    A B C D E F G H I J
+ 1  . . . . . . . . . .
+ 2  . . . . # # . . . .
+ 3  . I . . . . . . i .
+ 4  . . . . . . . . . .
+ 5  . . . # # . . . . .
+ 6  . D . . . # # . . .
+ 7  . . . . . . . . . .
+ 8  . . . . . . . . i .
+ 9  . C . . # # . . . .
+10  . . . . . . . . . .
+
+Legend: I/D/C = Player | i/d/c = Enemy | # = Asteroid | . = Open Space
+
+--- PLAYER FLEET ---
+  [I] USS Dart (Interceptor) @ B3 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+  [D] USS Vanguard (Destroyer) @ B6 | Hull: 100 | Shields: 50 | Mov: 3 | Laser Cannon (25 dmg, rng 4)
+      Passive: Adaptive Shields (-4 dmg while shielded)
+  [C] USS Titan (Cruiser) @ B9 | Hull: 140 | Shields: 70 | Mov: 2 | Plasma Railgun (35 dmg, rng 5)
+      Passive: Reinforced Hull (-5 hull dmg)
+
+--- ENEMY FLEET ---
+  [i] Raider-01 (Interceptor) @ I3 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+  [i] Raider-02 (Interceptor) @ I8 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+
+[COMBAT LOG]
+Wave 1/3 detected: Enemy Recon Patrol incoming!
+
+--- SELECT SHIP ---
+1. USS Dart at B3
+2. USS Vanguard at B6
+3. USS Titan at B9
+Choose a ship: _
+
+
 ## 📢 &nbsp; Weekly Stand Up
 
 Each week I will summarize my milestone activity and progress by writing a stand-up. A stand-up is meant to be a succinct update on how things are going. Use these prompts as a guide on what to write about:
