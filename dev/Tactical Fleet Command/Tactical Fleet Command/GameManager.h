@@ -13,9 +13,6 @@ private:
     int currentTurn;
     std::string lastMessage;
 
-    int GetValidatedInt(const std::string& prompt, int minVal, int maxVal);
-    bool GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY);
-    std::string FormatCoord(int x, int y) const;
     std::vector<Ship*> GetLivingShips(bool playerTeam) const;
 
     void ShowMainMenu();

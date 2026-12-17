@@ -1,10 +1,10 @@
 #include "GameManager.h"
 #include "ShipClasses.h"
 #include "ConsoleColor.h"
+#include "InputUtils.h"
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
-#include <cctype>
 #include <cstdlib>
 #include <queue>
 #include <fstream>
@@ -47,109 +47,6 @@ void GameManager::ClearShips()
         delete ship;
     }
     ships.clear();
-}
-
-int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal)
-{
-    while (true)
-    {
-        std::cout << prompt;
-        std::string input;
-
-        if (!std::getline(std::cin, input))
-        {
-            throw std::runtime_error("Input stream closed.");
-        }
-
-        try {
-            if (input.empty())
-            {
-                throw std::invalid_argument("Empty input.");
-            }
-
-            size_t pos = 0;
-            int value = std::stoi(input, &pos);
-
-            if (pos != input.length())
-            {
-                throw std::invalid_argument("Extra characters detected.");
-            }
-
-            if (value < minVal || value > maxVal)
-            {
-                std::cout << "Please enter a number between " << minVal << " and " << maxVal << ".\n";
-                continue;
-            }
-
-            return value;
-        }
-        catch (const std::exception&)
-        {
-            std::cout << "Invalid input. Please enter a valid whole number.\n";
-        }
-    }
-}
-
-std::string GameManager::FormatCoord(int x, int y) const 
-{
-    char col = static_cast<char>('A' + x);
-    return std::string(1, col) + std::to_string(y + 1);
-}
-
-bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY)
-{
-    while (true)
-    {
-        std::cout << prompt;
-        std::string input;
-
-        if (!std::getline(std::cin, input))
-        {
-            throw std::runtime_error("Input stream closed.");
-        }
-
-        // Allow the player to cancel out of a move
-        if (input == "X" || input == "x")
-        {
-            return false;
-        }
-
-        try
-        {
-            if (input.length() < 2 || input.length() > 3)
-            {
-                throw std::invalid_argument("Invalid length.");
-            }
-
-            char colChar = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
-            if (colChar < 'A' || colChar > 'J')
-            {
-                throw std::out_of_range("Column out of range.");
-            }
-
-            std::string rowPart = input.substr(1);
-            if (!std::isdigit(static_cast<unsigned char>(rowPart[0])))
-            {
-                throw std::invalid_argument("Invalid row format.");
-            }
-
-            size_t pos = 0;
-            int rowNum = std::stoi(rowPart, &pos);
-
-            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10)
-            {
-                throw std::out_of_range("Row out of range.");
-            }
-
-            outX = colChar - 'A';
-            outY = rowNum - 1;
-            return true;
-        }
-        catch (const std::exception&)
-        {
-            std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'X' to cancel.\n";
-        }
-    }
 }
 
 void GameManager::SyncGrid()
@@ -304,6 +201,8 @@ void GameManager::StartNewCampaign()
 {
     ClearShips();
     currentWave = 1;
+    currentTurn = 1;
+    lastMessage = "Wave 1/" + std::to_string(maxWaves) + " detected: Enemy Recon Patrol incoming!";
 
     // Player Fleet (uppercase symbols: I, D, C)
     ships.push_back(new Interceptor("USS Dart", true, 1, 2));
@@ -342,7 +241,7 @@ void GameManager::DisplayFleetStatus() const
         ConsoleColor::Reset();
 
         std::cout << " (" << ship->GetShipClass() << ") @ "
-            << FormatCoord(ship->GetX(), ship->GetY()) << " | Hull: ";
+            << InputUtils::FormatCoord(ship->GetX(), ship->GetY()) << " | Hull: ";
 
         // Color-code hull health (Green = healthy, Yellow = damaged, Red = critical)
         int hp = ship->GetHullHP();
@@ -437,7 +336,7 @@ int GameManager::CalculatePathDistance(int startX, int startY, int targetX, int 
 
 bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY)
 {
-    std::string targetLabel = FormatCoord(targetX, targetY);
+    std::string targetLabel = InputUtils::FormatCoord(targetX, targetY);
 
     if (ship->GetX() == targetX && ship->GetY() == targetY)
     {
@@ -485,7 +384,7 @@ void GameManager::FireWeapon(Ship* attacker, Ship* target)
     int dmg = wpn.GetDamage();
 
     lastMessage = attacker->GetName() + " fired " + wpn.GetName()
-        + " at " + target->GetName() + " (" + FormatCoord(target->GetX(), target->GetY())
+        + " at " + target->GetName() + " (" + InputUtils::FormatCoord(target->GetX(), target->GetY())
         + ") for " + std::to_string(dmg) + " damage! ";
 
     target->TakeDamage(dmg);
@@ -542,14 +441,14 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
         Ship* enemy = targetsInRange[i];
         int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), enemy->GetX(), enemy->GetY());
         std::cout << (i + 1) << ". " << enemy->GetName()
-            << " at " << FormatCoord(enemy->GetX(), enemy->GetY())
+            << " at " << InputUtils::FormatCoord(enemy->GetX(), enemy->GetY())
             << " (Dist: " << dist
             << " | Shields: " << enemy->GetShields()
             << " | Hull: " << enemy->GetHullHP() << ")\n";
     }
     std::cout << "0. Cancel Attack\n";
 
-    int choice = GetValidatedInt("Choose target: ", 0, static_cast<int>(targetsInRange.size()));
+    int choice = InputUtils::GetValidatedInt("Choose target: ", 0, static_cast<int>(targetsInRange.size()));
     if (choice == 0) 
     {
         lastMessage = "Attack cancelled.";
@@ -578,10 +477,10 @@ bool GameManager::HandlePlayerTurn()
         for (size_t i = 0; i < playerShips.size(); ++i)
         {
             std::cout << (i + 1) << ". " << playerShips[i]->GetName()
-                << " at " << FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
+                << " at " << InputUtils::FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
         }
 
-        int shipChoice = GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
+        int shipChoice = InputUtils::GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
         Ship* selectedShip = playerShips[shipChoice - 1];
 
         bool backToShipSelect = false;
@@ -589,7 +488,7 @@ bool GameManager::HandlePlayerTurn()
         {
             RenderBattlefield(); // <-- Loop 2: Orders Menu
             std::cout << "\nOrders for " << selectedShip->GetName()
-                << " (" << FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
+                << " (" << InputUtils::FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
             std::cout << "1. Move Ship (Max Range: " << selectedShip->GetMoveRange() << ")\n";
             std::cout << "2. Fire Weapon (" << selectedShip->GetWeapon().GetName()
                 << " | Dmg: " << selectedShip->GetWeapon().GetDamage()
@@ -599,7 +498,7 @@ bool GameManager::HandlePlayerTurn()
             std::cout << "5. Save Battle\n";
             std::cout << "6. Retreat to Main Menu\n";
 
-            int action = GetValidatedInt("Select action (1-6): ", 1, 6);
+            int action = InputUtils::GetValidatedInt("Select action (1-6): ", 1, 6);
 
             switch (action)
             {
@@ -608,7 +507,7 @@ bool GameManager::HandlePlayerTurn()
                 RenderBattlefield();
                 int targetX = 0;
                 int targetY = 0;
-                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY))
+                if (InputUtils::GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY))
                 {
                     if (TryMoveShip(selectedShip, targetX, targetY))
                     {
@@ -745,7 +644,7 @@ void GameManager::HandleEnemyTurn()
         else if (MoveEnemyTowardTarget(enemy, target))
         {
             turnLog += "\n[ENEMY] " + enemy->GetName() + " advanced to "
-                + FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
+                + InputUtils::FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
         }
         else
         {
@@ -830,8 +729,6 @@ bool GameManager::CheckBattleOutcome()
 void GameManager::RunBattleLoop()
 {
     bool inBattle = true;
-    currentTurn = 1;
-    lastMessage = "Wave 1/" + std::to_string(maxWaves) + " detected: Enemy Recon Patrol incoming!";
 
     while (inBattle)
     {
@@ -874,7 +771,7 @@ void GameManager::ShowMainMenu()
     std::cout << "3. How to Play\n";
     std::cout << "4. Exit\n";
 
-    int choice = GetValidatedInt("Select an option (1-4): ", 1, 4);
+    int choice = InputUtils::GetValidatedInt("Select an option (1-4): ", 1, 4);
 
     switch (choice)
     {

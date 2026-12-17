@@ -36,6 +36,9 @@
     <ClCompile Include="ConsoleColor.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="InputUtils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="WeaponSystem.h">
@@ -54,6 +57,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ConsoleColor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="InputUtils.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

@@ -141,6 +141,7 @@
   <ItemGroup>
     <ClCompile Include="ConsoleColor.cpp" />
     <ClCompile Include="GameManager.cpp" />
+    <ClCompile Include="InputUtils.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="SectorGrid.cpp" />
     <ClCompile Include="Ship.cpp" />
@@ -150,6 +151,7 @@
   <ItemGroup>
     <ClInclude Include="ConsoleColor.h" />
     <ClInclude Include="GameManager.h" />
+    <ClInclude Include="InputUtils.h" />
     <ClInclude Include="SectorGrid.h" />
     <ClInclude Include="Ship.h" />
     <ClInclude Include="ShipClasses.h" />
