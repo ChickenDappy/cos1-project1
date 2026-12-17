@@ -9,6 +9,7 @@ Hello my name is Jared. I am a student from Maryland. The purpose of this reposi
 
 ## Gameplay Preview
 
+```
 ========================================================
    TACTICAL FLEET COMMAND  |  WAVE 1/3  |  TURN 1
 ========================================================
@@ -49,7 +50,33 @@ Wave 1/3 detected: Enemy Recon Patrol incoming!
 2. USS Vanguard at B6
 3. USS Titan at B9
 Choose a ship: _
+```
 
+*Each wave deploys a distinct asteroid field (Wave 1: Scattered Belt, Wave 2: Twin Ridges, Wave 3: Debris Field) that shapes BFS pathfinding and combat positioning.*
+
+## Build & Run Instructions
+
+### Prerequisites
+- **OS:** Windows 10 or Windows 11 (uses the Windows Console API via `ConsoleColor`)
+- **IDE:** Visual Studio 2022 (17.10+) or newer with the **Desktop development with C++** workload installed (required for `.slnx` solution support)
+- **Compiler:** MSVC supporting C++17 or later
+
+### Build & Run in Visual Studio
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/ChickenDappy/cos1-project1.git](https://github.com/ChickenDappy/cos1-project1.git)
+   cd cos1-project1
+   ```
+2. Open `Tactical Fleet Command.slnx` in Visual Studio.
+3. Set the configuration to **Debug** (or **Release**) and platform to **x64** (or **x86**).
+4. Build with **`Ctrl + Shift + B`** (**Build → Build Solution**).
+5. Run with **`Ctrl + F5`** (Start Without Debugging) or **`F5`** (Start Debugging).
+
+### Controls & Save Data
+- **Menus:** Enter the number for your choice and press **Enter**.
+- **Movement:** Enter a sector coordinate from `A1` to `J10` (e.g., `B4`, `J10`), or enter `X` to cancel.
+- **Orders Menu:** Move Ship (`1`), Fire Weapon (`2`), Skip Turn (`3`), Choose Different Ship (`4`), Save Battle (`5`), or Retreat to Main Menu (`6`).
+- **Save / Load:** Choosing **Save Battle** writes the active wave, turn, and fleet state to `savegame.txt`. Select **Load Saved Battle** from the Main Menu to resume. Missing or corrupted save files are caught and reported safely without crashing.
 
 ## 📢 &nbsp; Weekly Stand Up
 
