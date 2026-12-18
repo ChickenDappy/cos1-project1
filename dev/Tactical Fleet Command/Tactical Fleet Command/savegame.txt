@@ -1,0 +1,9 @@
+TFC_SAVE_V1
+WAVE|2|3
+TURN|5
+SHIPS|5
+Interceptor|1|USS Dart|1|2|60|30
+Destroyer|1|USS Vanguard|1|5|100|50
+Cruiser|1|USS Titan|1|8|140|70
+Interceptor|0|Raider-01|8|2|60|30
+Interceptor|0|Raider-02|8|7|60|30

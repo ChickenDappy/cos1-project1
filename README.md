@@ -6,6 +6,78 @@ Jared Strickland
 
 Hello my name is Jared. I am a student from Maryland. The purpose of this repository is to practice development using version control. This work will help me begin to build a portfolio of skills and accomplishment that can be shared in the future.
 
+
+## Gameplay Preview
+
+```
+========================================================
+   TACTICAL FLEET COMMAND  |  WAVE 1/3  |  TURN 1
+========================================================
+
+    A B C D E F G H I J
+ 1  . . . . . . . . . .
+ 2  . . . . # # . . . .
+ 3  . I . . . . . . i .
+ 4  . . . . . . . . . .
+ 5  . . . # # . . . . .
+ 6  . D . . . # # . . .
+ 7  . . . . . . . . . .
+ 8  . . . . . . . . i .
+ 9  . C . . # # . . . .
+10  . . . . . . . . . .
+
+Legend: I/D/C = Player | i/d/c = Enemy | # = Asteroid | . = Open Space
+
+--- PLAYER FLEET ---
+  [I] USS Dart (Interceptor) @ B3 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+  [D] USS Vanguard (Destroyer) @ B6 | Hull: 100 | Shields: 50 | Mov: 3 | Laser Cannon (25 dmg, rng 4)
+      Passive: Adaptive Shields (-4 dmg while shielded)
+  [C] USS Titan (Cruiser) @ B9 | Hull: 140 | Shields: 70 | Mov: 2 | Plasma Railgun (35 dmg, rng 5)
+      Passive: Reinforced Hull (-5 hull dmg)
+
+--- ENEMY FLEET ---
+  [i] Raider-01 (Interceptor) @ I3 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+  [i] Raider-02 (Interceptor) @ I8 | Hull: 60 | Shields: 30 | Mov: 5 | Pulse Blasters (15 dmg, rng 2)
+      Passive: Evasive Thrusters (-3 dmg)
+
+[COMBAT LOG]
+Wave 1/3 detected: Enemy Recon Patrol incoming!
+
+--- SELECT SHIP ---
+1. USS Dart at B3
+2. USS Vanguard at B6
+3. USS Titan at B9
+Choose a ship: _
+```
+
+*Each wave deploys a distinct asteroid field (Wave 1: Scattered Belt, Wave 2: Twin Ridges, Wave 3: Debris Field) that shapes BFS pathfinding and combat positioning.*
+
+## Build & Run Instructions
+
+### Prerequisites
+- **OS:** Windows 10 or Windows 11 (uses the Windows Console API via `ConsoleColor`)
+- **IDE:** Visual Studio 2022 (17.10+) or newer with the **Desktop development with C++** workload installed (required for `.slnx` solution support)
+- **Compiler:** MSVC supporting C++17 or later
+
+### Build & Run in Visual Studio
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/ChickenDappy/cos1-project1.git](https://github.com/ChickenDappy/cos1-project1.git)
+   cd cos1-project1
+   ```
+2. Open `Tactical Fleet Command.slnx` in Visual Studio.
+3. Set the configuration to **Debug** (or **Release**) and platform to **x64** (or **x86**).
+4. Build with **`Ctrl + Shift + B`** (**Build → Build Solution**).
+5. Run with **`Ctrl + F5`** (Start Without Debugging) or **`F5`** (Start Debugging).
+
+### Controls & Save Data
+- **Menus:** Enter the number for your choice and press **Enter**.
+- **Movement:** Enter a sector coordinate from `A1` to `J10` (e.g., `B4`, `J10`), or enter `X` to cancel.
+- **Orders Menu:** Move Ship (`1`), Fire Weapon (`2`), Skip Turn (`3`), Choose Different Ship (`4`), Save Battle (`5`), or Retreat to Main Menu (`6`).
+- **Save / Load:** Choosing **Save Battle** writes the active wave, turn, and fleet state to `savegame.txt`. Select **Load Saved Battle** from the Main Menu to resume. Missing or corrupted save files are caught and reported safely without crashing.
+
 ## 📢 &nbsp; Weekly Stand Up
 
 Each week I will summarize my milestone activity and progress by writing a stand-up. A stand-up is meant to be a succinct update on how things are going. Use these prompts as a guide on what to write about:
@@ -68,4 +140,19 @@ For Week 4, I plan to decouple input/formatting and pathfinding utilities based 
 
 ### Week 4
 
-My final stand up...
+## Final Project Stand-Up
+
+### Overview
+This week I wrapped up Tactical Fleet Command. I finished Save and Load using a pipe-delimited `TFC_SAVE_V1` format with `try`/`catch` validation, upgraded `SyncGrid()` to wave-specific asteroid fields (Scattered Belt, Twin Ridges, Debris Field) with spawn safety between waves, updated the root `README.md` with an ASCII preview, gameplay screenshot, and Visual Studio `.slnx` build steps, and moved input validation and coordinate formatting into an `InputUtils` namespace. I also polished combat feedback with color-coded `[COMBAT LOG]` lines, detailed shield/hull/mitigation damage reporting, wave-transition screens, and Victory/Defeat battle summaries (`#22`).
+
+### Project Wrap-Up
+While integrating Save/Load and running final Wave 1–3 testing, I caught and fixed three bugs: `RunBattleLoop()` resetting `currentTurn` and `lastMessage` on loaded saves (moved into `StartNewCampaign()`), newly spawned waves getting an immediate ambush turn after a wave clear, and `SyncGrid()` pushing displaced ships toward the enemy side instead of nudging to the nearest open tile. I also updated `ShowHowToPlay()` to match the live symbols (`I/D/C`, `i/d/c`, `#`), verified edge-case inputs and corrupted save files, and documented final changes in `docs/Milestone4.md`.
+
+### Challenges
+Making sure corrupted save files could never leak memory or overwrite an active game took the most care. I solved that by loading into a temporary vector, validating the header, strict integers, bounds, and overlaps, and deleting temporary ships in the `catch` block before committing with `std::move`. Catching subtle wave-transition issues (ambush turns and asteroid nudging) during end-to-end testing also took careful tracing across `SyncGrid()` and `RunBattleLoop()`.
+
+### Biggest Takeaway
+Splitting code into focused modules like `ConsoleColor`, `InputUtils`, `SectorGrid`, `GameManager`, and `Ship` subclasses makes debugging far easier than packing everything into one class. Pairing object-oriented design with defensive input and file validation saved a lot of time.
+
+### Future Development
+Going forward, I would upgrade `MoveEnemyTowardTarget()` to use BFS pathfinding instead of greedy Manhattan distance so enemies navigate around asteroid ridges smarter, add procedural asteroid maps saved directly in the file, support multiple save slots, and migrate raw `Ship*` pointers to `std::unique_ptr`.

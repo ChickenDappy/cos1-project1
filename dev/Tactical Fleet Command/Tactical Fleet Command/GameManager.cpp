@@ -1,15 +1,40 @@
 #include "GameManager.h"
 #include "ShipClasses.h"
 #include "ConsoleColor.h"
+#include "InputUtils.h"
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
-#include <cctype>
 #include <cstdlib>
 #include <queue>
+#include <fstream>
+#include <sstream>
+#include <utility>
+
+namespace
+{
+    int ParseStrictInt(const std::string& text)
+    {
+        if (text.empty())
+        {
+            throw std::invalid_argument("Empty numeric field.");
+        }
+
+        size_t pos = 0;
+        int value = std::stoi(text, &pos);
+
+        if (pos != text.length())
+        {
+            throw std::invalid_argument("Trailing characters in numeric field.");
+        }
+
+        return value;
+    }
+}
 
 GameManager::GameManager()
-    : sector(10, 10), isRunning(true), currentTurn(1), currentWave(1), maxWaves(3) {}
+    : sector(10, 10), isRunning(true), currentTurn(1), currentWave(1), maxWaves(3),
+    enemiesDestroyed(0), totalDamageDealt(0), totalDamageTaken(0) {}
 
 GameManager::~GameManager() 
 {
@@ -25,110 +50,88 @@ void GameManager::ClearShips()
     ships.clear();
 }
 
-int GameManager::GetValidatedInt(const std::string& prompt, int minVal, int maxVal) 
-{
-    while (true) 
-    {
-        std::cout << prompt;
-        std::string input;
-        std::getline(std::cin, input);
-
-        try {
-            if (input.empty()) 
-            {
-                throw std::invalid_argument("Empty input.");
-            }
-
-            size_t pos = 0;
-            int value = std::stoi(input, &pos);
-
-            if (pos != input.length()) 
-            {
-                throw std::invalid_argument("Extra characters detected.");
-            }
-
-            if (value < minVal || value > maxVal) 
-            {
-                std::cout << "Please enter a number between " << minVal << " and " << maxVal << ".\n";
-                continue;
-            }
-
-            return value;
-        }
-        catch (const std::exception&) 
-        {
-            std::cout << "Invalid input. Please enter a valid whole number.\n";
-        }
-    }
-}
-
-std::string GameManager::FormatCoord(int x, int y) const 
-{
-    char col = static_cast<char>('A' + x);
-    return std::string(1, col) + std::to_string(y + 1);
-}
-
-bool GameManager::GetValidatedCoordinate(const std::string& prompt, int& outX, int& outY) 
-{
-    while (true) {
-        std::cout << prompt;
-        std::string input;
-        std::getline(std::cin, input);
-
-        // Allow the player to cancel out of a move
-        if (input == "X" || input == "x")
-        {
-            return false;
-        }
-
-        try {
-            if (input.length() < 2 || input.length() > 3) {
-                throw std::invalid_argument("Invalid length.");
-            }
-
-            char colChar = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
-            if (colChar < 'A' || colChar > 'J') {
-                throw std::out_of_range("Column out of range.");
-            }
-
-            std::string rowPart = input.substr(1);
-            if (!std::isdigit(static_cast<unsigned char>(rowPart[0]))) 
-            {
-                throw std::invalid_argument("Invalid row format.");
-            }
-
-            size_t pos = 0;
-            int rowNum = std::stoi(rowPart, &pos);
-
-            if (pos != rowPart.length() || rowNum < 1 || rowNum > 10) 
-            {
-                throw std::out_of_range("Row out of range.");
-            }
-
-            outX = colChar - 'A';
-            outY = rowNum - 1;
-            return true;
-        }
-        catch (const std::exception&) 
-        {
-            std::cout << "Invalid coordinate. Enter a column (A-J) and row (1-10) like B4 or J10, or 'C' to cancel.\n";
-        }
-    }
-}
-
-void GameManager::SyncGrid() 
+void GameManager::SyncGrid()
 {
     sector.ClearGrid();
 
-    // Sample asteroids
-    sector.SetTile(4, 4, '#');
-    sector.SetTile(5, 4, '#');
-    sector.SetTile(4, 5, '#');
+    // Wave-specific asteroid fields (keeps spawn lanes A-B and I-J clear)
+    std::vector<std::pair<int, int>> asteroids;
 
-    for (const Ship* ship : ships) 
+    if (currentWave == 1)
     {
-        if (!ship->IsDestroyed()) {
-            sector.SetTile(ship->GetX(), ship->GetY(), ship->GetSymbol());
+        // Wave 1: Scattered Belt (8 asteroids - center cover + flank lanes)
+        asteroids = {
+            { 4, 1 },{ 5, 1 },
+            { 3, 4 },{ 4, 4 },
+            { 5, 5 },{ 6, 5 },
+            { 4, 8 },{ 5, 8 }
+        };
+    }
+    else if (currentWave == 2)
+    {
+        // Wave 2: Twin Ridges (10 asteroids - forces center gap or outer flanks)
+        asteroids = {
+            { 4, 1 },{ 4, 2 },{ 4, 3 },
+            { 5, 6 },{ 5, 7 },{ 5, 8 },
+            { 2, 4 },{ 2, 5 },
+            { 7, 4 },{ 7, 5 }
+        };
+    }
+    else
+    {
+        // Wave 3: Debris Field (12 asteroids - tight tactical corridors)
+        asteroids = {
+            { 3, 1 },{ 6, 1 },
+            { 4, 2 },{ 5, 2 },
+            { 2, 4 },{ 7, 4 },
+            { 4, 5 },{ 5, 5 },
+            { 2, 6 },{ 7, 6 },
+            { 3, 8 },{ 6, 8 }
+        };
+    }
+
+    for (const auto& pos : asteroids)
+    {
+        sector.SetTile(pos.first, pos.second, '#');
+    }
+
+    // Place living ships on top of the grid (nudge off any new wave asteroid to nearest open tile)
+    for (Ship* ship : ships)
+    {
+        if (ship != nullptr && !ship->IsDestroyed())
+        {
+            int sx = ship->GetX();
+            int sy = ship->GetY();
+
+            if (sector.GetTile(sx, sy) == '#')
+            {
+                bool found = false;
+                for (int radius = 1; radius <= 10 && !found; ++radius)
+                {
+                    for (int dy = -radius; dy <= radius && !found; ++dy)
+                    {
+                        for (int dx = -radius; dx <= radius && !found; ++dx)
+                        {
+                            if (std::abs(dx) + std::abs(dy) != radius)
+                            {
+                                continue;
+                            }
+
+                            int nx = sx + dx;
+                            int ny = sy + dy;
+                            if (sector.GetTile(nx, ny) == '.' && !IsTileOccupied(nx, ny))
+                            {
+                                ship->SetPosition(nx, ny);
+                                sx = nx;
+                                sy = ny;
+                                found = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            sector.SetTile(sx, sy, ship->GetSymbol());
         }
     }
 }
@@ -160,7 +163,42 @@ void GameManager::RenderBattlefield()
         ConsoleColor::Set(ConsoleColor::Yellow);
         std::cout << "\n[COMBAT LOG]\n";
         ConsoleColor::Reset();
-        std::cout << lastMessage << "\n";
+
+        std::istringstream logStream(lastMessage);
+        std::string logLine;
+        while (std::getline(logStream, logLine))
+        {
+            if (logLine.empty())
+            {
+                continue;
+            }
+
+            if (logLine.rfind("[ENEMY]", 0) == 0)
+            {
+                ConsoleColor::Set(ConsoleColor::Red);
+            }
+            else if (logLine.find("Move rejected") != std::string::npos
+                || logLine.find("No enemy") != std::string::npos
+                || logLine.find("Error:") != std::string::npos
+                || logLine.find("cancelled") != std::string::npos)
+            {
+                ConsoleColor::Set(ConsoleColor::Yellow);
+            }
+            else if (logLine.find("WAVE ") != std::string::npos
+                || logLine.find("DESTROYED!") != std::string::npos
+                || logLine.find("Saved battle") != std::string::npos
+                || logLine.find("Battle saved") != std::string::npos)
+            {
+                ConsoleColor::Set(ConsoleColor::Green);
+            }
+            else
+            {
+                ConsoleColor::Set(ConsoleColor::Cyan);
+            }
+
+            std::cout << logLine << "\n";
+            ConsoleColor::Reset();
+        }
     }
 }
 
@@ -220,6 +258,11 @@ void GameManager::StartNewCampaign()
 {
     ClearShips();
     currentWave = 1;
+    currentTurn = 1;
+    enemiesDestroyed = 0;
+    totalDamageDealt = 0;
+    totalDamageTaken = 0;
+    lastMessage = "Wave 1/" + std::to_string(maxWaves) + " detected: Enemy Recon Patrol incoming!";
 
     // Player Fleet (uppercase symbols: I, D, C)
     ships.push_back(new Interceptor("USS Dart", true, 1, 2));
@@ -258,7 +301,7 @@ void GameManager::DisplayFleetStatus() const
         ConsoleColor::Reset();
 
         std::cout << " (" << ship->GetShipClass() << ") @ "
-            << FormatCoord(ship->GetX(), ship->GetY()) << " | Hull: ";
+            << InputUtils::FormatCoord(ship->GetX(), ship->GetY()) << " | Hull: ";
 
         // Color-code hull health (Green = healthy, Yellow = damaged, Red = critical)
         int hp = ship->GetHullHP();
@@ -353,7 +396,7 @@ int GameManager::CalculatePathDistance(int startX, int startY, int targetX, int 
 
 bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY)
 {
-    std::string targetLabel = FormatCoord(targetX, targetY);
+    std::string targetLabel = InputUtils::FormatCoord(targetX, targetY);
 
     if (ship->GetX() == targetX && ship->GetY() == targetY)
     {
@@ -395,23 +438,59 @@ bool GameManager::TryMoveShip(Ship* ship, int targetX, int targetY)
     return true;
 }
 
-void GameManager::FireWeapon(Ship* attacker, Ship* target) 
+void GameManager::FireWeapon(Ship* attacker, Ship* target)
 {
     const WeaponSystem& wpn = attacker->GetWeapon();
-    int dmg = wpn.GetDamage();
+    int rawDmg = wpn.GetDamage();
+    int prevShields = target->GetShields();
+    int prevHull = target->GetHullHP();
+
+    target->TakeDamage(rawDmg);
+
+    int shieldsLost = prevShields - target->GetShields();
+    int hullLost = prevHull - target->GetHullHP();
+    int actualDmg = shieldsLost + hullLost;
+    int mitigated = rawDmg - actualDmg;
+
+    if (attacker->IsPlayer())
+    {
+        totalDamageDealt += actualDmg;
+    }
+    else
+    {
+        totalDamageTaken += actualDmg;
+    }
 
     lastMessage = attacker->GetName() + " fired " + wpn.GetName()
-        + " at " + target->GetName() + " (" + FormatCoord(target->GetX(), target->GetY())
-        + ") for " + std::to_string(dmg) + " damage! ";
+        + " at " + target->GetName() + " (" + InputUtils::FormatCoord(target->GetX(), target->GetY())
+        + ") for " + std::to_string(actualDmg) + " dmg";
 
-    target->TakeDamage(dmg);
-
-    if (target->IsDestroyed()) 
+    if (shieldsLost > 0 || hullLost > 0)
     {
-        lastMessage += "BOOM! " + target->GetName() + " was destroyed!";
+        lastMessage += " (" + std::to_string(shieldsLost) + " shd, "
+            + std::to_string(hullLost) + " hull";
+        if (mitigated > 0)
+        {
+            lastMessage += ", " + std::to_string(mitigated) + " blocked";
+        }
+        lastMessage += "). ";
     }
-    else {
-        lastMessage += target->GetName() + " -> Shields: "
+    else
+    {
+        lastMessage += ". ";
+    }
+
+    if (target->IsDestroyed())
+    {
+        if (!target->IsPlayer())
+        {
+            enemiesDestroyed++;
+        }
+        lastMessage += "DESTROYED! " + target->GetName() + " is down!";
+    }
+    else
+    {
+        lastMessage += "Remaining -> Shields: "
             + std::to_string(target->GetShields()) + " | Hull: "
             + std::to_string(target->GetHullHP());
     }
@@ -458,14 +537,14 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
         Ship* enemy = targetsInRange[i];
         int dist = CalculateDistance(attacker->GetX(), attacker->GetY(), enemy->GetX(), enemy->GetY());
         std::cout << (i + 1) << ". " << enemy->GetName()
-            << " at " << FormatCoord(enemy->GetX(), enemy->GetY())
+            << " at " << InputUtils::FormatCoord(enemy->GetX(), enemy->GetY())
             << " (Dist: " << dist
             << " | Shields: " << enemy->GetShields()
             << " | Hull: " << enemy->GetHullHP() << ")\n";
     }
     std::cout << "0. Cancel Attack\n";
 
-    int choice = GetValidatedInt("Choose target: ", 0, static_cast<int>(targetsInRange.size()));
+    int choice = InputUtils::GetValidatedInt("Choose target: ", 0, static_cast<int>(targetsInRange.size()));
     if (choice == 0) 
     {
         lastMessage = "Attack cancelled.";
@@ -477,64 +556,68 @@ bool GameManager::HandlePlayerAttack(Ship* attacker)
     return true;
 }
 
-bool GameManager::HandlePlayerTurn() 
+bool GameManager::HandlePlayerTurn()
 {
     std::vector<Ship*> playerShips = GetLivingShips(true);
 
-    if (playerShips.empty()) 
+    if (playerShips.empty())
     {
         return false;
     }
 
     bool turnComplete = false;
-    while (!turnComplete) 
+    while (!turnComplete)
     {
         RenderBattlefield(); // <-- Loop 1: Ship Selection
         std::cout << "\n--- SELECT SHIP ---\n";
-        for (size_t i = 0; i < playerShips.size(); ++i) 
+        for (size_t i = 0; i < playerShips.size(); ++i)
         {
             std::cout << (i + 1) << ". " << playerShips[i]->GetName()
-                << " at " << FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
+                << " at " << InputUtils::FormatCoord(playerShips[i]->GetX(), playerShips[i]->GetY()) << "\n";
         }
 
-        int shipChoice = GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
+        int shipChoice = InputUtils::GetValidatedInt("Choose a ship: ", 1, static_cast<int>(playerShips.size()));
         Ship* selectedShip = playerShips[shipChoice - 1];
 
         bool backToShipSelect = false;
-        while (!turnComplete && !backToShipSelect) 
+        while (!turnComplete && !backToShipSelect)
         {
             RenderBattlefield(); // <-- Loop 2: Orders Menu
             std::cout << "\nOrders for " << selectedShip->GetName()
-                << " (" << FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
+                << " (" << InputUtils::FormatCoord(selectedShip->GetX(), selectedShip->GetY()) << "):\n";
             std::cout << "1. Move Ship (Max Range: " << selectedShip->GetMoveRange() << ")\n";
             std::cout << "2. Fire Weapon (" << selectedShip->GetWeapon().GetName()
                 << " | Dmg: " << selectedShip->GetWeapon().GetDamage()
                 << " | Range: " << selectedShip->GetWeapon().GetRange() << ")\n";
             std::cout << "3. Skip Turn\n";
             std::cout << "4. Choose Different Ship\n";
-            std::cout << "5. Retreat to Main Menu\n";
+            std::cout << "5. Save Battle\n";
+            std::cout << "6. Retreat to Main Menu\n";
 
-            int action = GetValidatedInt("Select action (1-5): ", 1, 5);
+            int action = InputUtils::GetValidatedInt("Select action (1-6): ", 1, 6);
 
-            switch (action) {
-            case 1: {
+            switch (action)
+            {
+            case 1:
+            {
                 RenderBattlefield();
                 int targetX = 0;
                 int targetY = 0;
-                if (GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY)) 
+                if (InputUtils::GetValidatedCoordinate("\nEnter target coordinate (e.g., B4) or 'X' to cancel: ", targetX, targetY))
                 {
-                    if (TryMoveShip(selectedShip, targetX, targetY)) 
+                    if (TryMoveShip(selectedShip, targetX, targetY))
                     {
                         turnComplete = true;
                     }
                 }
-                else {
+                else
+                {
                     lastMessage = "Move cancelled.";
                 }
                 break;
             }
             case 2:
-                if (HandlePlayerAttack(selectedShip)) 
+                if (HandlePlayerAttack(selectedShip))
                 {
                     turnComplete = true;
                 }
@@ -548,6 +631,9 @@ bool GameManager::HandlePlayerTurn()
                 backToShipSelect = true;
                 break;
             case 5:
+                SaveBattleState();
+                break;
+            case 6:
                 system("cls");
                 std::cout << "Retreating from sector...\n";
                 return false;
@@ -654,7 +740,7 @@ void GameManager::HandleEnemyTurn()
         else if (MoveEnemyTowardTarget(enemy, target))
         {
             turnLog += "\n[ENEMY] " + enemy->GetName() + " advanced to "
-                + FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
+                + InputUtils::FormatCoord(enemy->GetX(), enemy->GetY()) + ".";
         }
         else
         {
@@ -688,10 +774,18 @@ bool GameManager::CheckBattleOutcome()
     if (!HasLivingShips(true))
     {
         RenderBattlefield();
-        std::cout << "\n====================================\n";
-        std::cout << "  DEFEAT! Your fleet was destroyed on Wave " << currentWave << ".\n";
-        std::cout << "  You survived " << currentTurn << " turns.\n";
-        std::cout << "====================================\n";
+        ConsoleColor::Set(ConsoleColor::Red);
+        std::cout << "\n========================================================\n";
+        std::cout << "  DEFEAT  |  BATTLE SUMMARY\n";
+        std::cout << "========================================================\n";
+        ConsoleColor::Reset();
+        std::cout << "  Waves Cleared:     " << (currentWave - 1) << "/" << maxWaves << "\n";
+        std::cout << "  Wave Reached:      " << currentWave << "/" << maxWaves << "\n";
+        std::cout << "  Turns Survived:    " << currentTurn << "\n";
+        std::cout << "  Enemies Destroyed: " << enemiesDestroyed << "\n";
+        std::cout << "  Damage Dealt:      " << totalDamageDealt << "\n";
+        std::cout << "  Damage Taken:      " << totalDamageTaken << "\n";
+        std::cout << "========================================================\n";
         std::cout << "Press Enter to return to the main menu...";
         std::string pause;
         std::getline(std::cin, pause);
@@ -703,29 +797,69 @@ bool GameManager::CheckBattleOutcome()
     {
         if (currentWave < maxWaves)
         {
+            int clearedWave = currentWave;
             currentWave++;
 
-            // Recharge surviving player ships' shields between waves
+            RenderBattlefield();
+            ConsoleColor::Set(ConsoleColor::Green);
+            std::cout << "\n========================================================\n";
+            std::cout << "  WAVE " << clearedWave << "/" << maxWaves << " CLEARED!\n";
+            std::cout << "========================================================\n";
+            ConsoleColor::Reset();
+
+            std::cout << "Surviving Fleet Shield Recharge:\n";
             for (Ship* ship : GetLivingShips(true))
             {
+                int before = ship->GetShields();
                 ship->RestoreShields(25);
+                int gained = ship->GetShields() - before;
+                std::cout << "  - " << ship->GetName() << ": Shields "
+                    << before << " -> " << ship->GetShields()
+                    << " (+" << gained << ")\n";
             }
+
+            std::string nextSector = (currentWave == 2)
+                ? "Twin Ridges (Assault Squadron)"
+                : "Debris Field (Heavy Armada)";
+
+            ConsoleColor::Set(ConsoleColor::Yellow);
+            std::cout << "\nIncoming: Wave " << currentWave << "/" << maxWaves
+                << " - " << nextSector << "\n";
+            ConsoleColor::Reset();
+            std::cout << "Press Enter to deploy Wave " << currentWave << "...";
+            std::string pause;
+            std::getline(std::cin, pause);
 
             SyncGrid();
             SpawnEnemyWave(currentWave);
             SyncGrid();
 
-            lastMessage = "WAVE " + std::to_string(currentWave - 1)
-                + " CLEARED! Surviving ships recharged +25 shields. Wave "
-                + std::to_string(currentWave) + "/" + std::to_string(maxWaves) + " incoming!";
+            lastMessage = "WAVE " + std::to_string(clearedWave)
+                + " CLEARED! Wave " + std::to_string(currentWave) + "/"
+                + std::to_string(maxWaves) + " - " + nextSector + " incoming!";
             return false;
         }
 
         RenderBattlefield();
-        std::cout << "\n====================================\n";
-        std::cout << "  VICTORY! All " << maxWaves << " enemy waves defeated!\n";
-        std::cout << "  Sector cleared in " << currentTurn << " turns.\n";
-        std::cout << "====================================\n";
+        ConsoleColor::Set(ConsoleColor::Green);
+        std::cout << "\n========================================================\n";
+        std::cout << "  VICTORY  |  BATTLE SUMMARY\n";
+        std::cout << "========================================================\n";
+        ConsoleColor::Reset();
+        std::cout << "  Waves Cleared:     " << maxWaves << "/" << maxWaves << "\n";
+        std::cout << "  Turns Elapsed:     " << currentTurn << "\n";
+        std::cout << "  Enemies Destroyed: " << enemiesDestroyed << "\n";
+        std::cout << "  Damage Dealt:      " << totalDamageDealt << "\n";
+        std::cout << "  Damage Taken:      " << totalDamageTaken << "\n";
+        std::cout << "\n  Surviving Ships:\n";
+        for (const Ship* ship : GetLivingShips(true))
+        {
+            std::cout << "    - " << ship->GetName()
+                << " (" << ship->GetShipClass() << ") | Hull: "
+                << ship->GetHullHP() << " | Shields: "
+                << ship->GetShields() << "\n";
+        }
+        std::cout << "========================================================\n";
         std::cout << "Press Enter to return to the main menu...";
         std::string pause;
         std::getline(std::cin, pause);
@@ -739,8 +873,6 @@ bool GameManager::CheckBattleOutcome()
 void GameManager::RunBattleLoop()
 {
     bool inBattle = true;
-    currentTurn = 1;
-    lastMessage = "Wave 1/" + std::to_string(maxWaves) + " detected: Enemy Recon Patrol incoming!";
 
     while (inBattle)
     {
@@ -750,9 +882,17 @@ void GameManager::RunBattleLoop()
             continue;
         }
 
+        int waveBeforePlayer = currentWave;
         if (CheckBattleOutcome())
         {
             inBattle = false;
+            continue;
+        }
+
+        // Skip enemy turn immediately after a wave transition
+        if (currentWave != waveBeforePlayer)
+        {
+            currentTurn++;
             continue;
         }
 
@@ -768,42 +908,288 @@ void GameManager::RunBattleLoop()
     }
 }
 
-void GameManager::ShowHowToPlay() {
+void GameManager::ShowHowToPlay()
+{
     std::cout << "\n=== HOW TO PLAY ===\n";
-    std::cout << "Command your fleet across the 2D sector grid using coordinates (A-J, 1-10).\n";
-    std::cout << "Avoid asteroids (#), maneuver into range, and destroy all enemy ships (E).\n\n";
+    std::cout << "Command your fleet (I/D/C) across the 10x10 sector grid using coordinates (A-J, 1-10).\n";
+    std::cout << "Use asteroids (#) for cover, maneuver into weapon range, and destroy all enemies (i/d/c).\n";
+    std::cout << "Enter 'X' during movement to cancel. Use Save Battle (option 5) to resume anytime.\n\n";
 }
 
-void GameManager::ShowMainMenu() {
-    std::cout << "\n=============================\n";
-    std::cout << "   TACTICAL FLEET COMMAND    \n";
-    std::cout << "=============================\n";
-    std::cout << "1. New Campaign\n";
-    std::cout << "2. Load Game (Coming in Week 4)\n";
+void GameManager::ShowMainMenu()
+{
+    std::cout << "\n=== TACTICAL FLEET COMMAND ===\n";
+    std::cout << "1. Start New Campaign\n";
+    std::cout << "2. Load Saved Battle\n";
     std::cout << "3. How to Play\n";
     std::cout << "4. Exit\n";
 
-    int choice = GetValidatedInt("Select an option (1-4): ", 1, 4);
+    int choice = InputUtils::GetValidatedInt("Select an option (1-4): ", 1, 4);
 
-    switch (choice) {
+    switch (choice)
+    {
     case 1:
         StartNewCampaign();
         break;
     case 2:
-        std::cout << "\nSave/Load functionality will be implemented in Milestone 4.\n";
+        if (LoadBattleState())
+        {
+            RunBattleLoop();
+        }
         break;
     case 3:
         ShowHowToPlay();
         break;
     case 4:
-        std::cout << "\nExiting Tactical Fleet Command. Fly safe, Commander.\n";
         isRunning = false;
+        std::cout << "Exiting Tactical Fleet Command.\n";
         break;
     }
 }
 
-void GameManager::Run() {
-    while (isRunning) {
+void GameManager::Run() 
+{
+    while (isRunning) 
+    {
         ShowMainMenu();
+    }
+}
+
+bool GameManager::SaveBattleState(const std::string& filename)
+{
+    std::ofstream outFile(filename);
+    if (!outFile.is_open())
+    {
+        lastMessage = "Error: Could not open save file for writing.";
+        return false;
+    }
+
+    outFile << "TFC_SAVE_V1\n";
+    outFile << "WAVE|" << currentWave << "|" << maxWaves << "\n";
+    outFile << "TURN|" << currentTurn << "\n";
+
+    std::vector<Ship*> livingShips;
+    for (Ship* ship : ships)
+    {
+        if (ship != nullptr && !ship->IsDestroyed())
+        {
+            livingShips.push_back(ship);
+        }
+    }
+
+    outFile << "SHIPS|" << livingShips.size() << "\n";
+
+    for (const Ship* ship : livingShips)
+    {
+        outFile << ship->GetShipClass() << "|"
+            << (ship->IsPlayer() ? 1 : 0) << "|"
+            << ship->GetName() << "|"
+            << ship->GetX() << "|"
+            << ship->GetY() << "|"
+            << ship->GetHullHP() << "|"
+            << ship->GetShields() << "\n";
+    }
+
+    if (!outFile.good())
+    {
+        lastMessage = "Error: Failed while writing save data.";
+        return false;
+    }
+
+    lastMessage = "Battle saved to " + filename + ".";
+    return true;
+}
+
+bool GameManager::LoadBattleState(const std::string& filename)
+{
+    std::ifstream inFile(filename);
+    if (!inFile.is_open())
+    {
+        std::cout << "\nNo saved battle found (" << filename << ").\n";
+        return false;
+    }
+
+    std::vector<Ship*> loadedShips;
+
+    try
+    {
+        std::string line;
+
+        // 1. Validate save header
+        if (!std::getline(inFile, line) || line != "TFC_SAVE_V1")
+        {
+            throw std::runtime_error("Invalid or unsupported save header.");
+        }
+
+        // Helper to split a pipe-delimited line
+        auto splitLine = [](const std::string& raw) -> std::vector<std::string>
+        {
+            std::vector<std::string> parts;
+            std::stringstream ss(raw);
+            std::string item;
+            while (std::getline(ss, item, '|'))
+            {
+                parts.push_back(item);
+            }
+            return parts;
+        };
+
+        // 2. Parse WAVE|currentWave|maxWaves
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing wave data.");
+        }
+        auto waveParts = splitLine(line);
+        if (waveParts.size() != 3 || waveParts[0] != "WAVE")
+        {
+            throw std::runtime_error("Malformed wave line.");
+        }
+        int loadedWave = ParseStrictInt(waveParts[1]);
+        int loadedMaxWaves = ParseStrictInt(waveParts[2]);
+        if (loadedMaxWaves < 1 || loadedWave < 1 || loadedWave > loadedMaxWaves)
+        {
+            throw std::runtime_error("Wave values out of valid range.");
+        }
+
+        // 3. Parse TURN|currentTurn
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing turn data.");
+        }
+        auto turnParts = splitLine(line);
+        if (turnParts.size() != 2 || turnParts[0] != "TURN")
+        {
+            throw std::runtime_error("Malformed turn line.");
+        }
+        int loadedTurn = ParseStrictInt(turnParts[1]);
+        if (loadedTurn < 1)
+        {
+            throw std::runtime_error("Turn number must be at least 1.");
+        }
+
+        // 4. Parse SHIPS|count
+        if (!std::getline(inFile, line))
+        {
+            throw std::runtime_error("Missing ship count.");
+        }
+        auto countParts = splitLine(line);
+        if (countParts.size() != 2 || countParts[0] != "SHIPS")
+        {
+            throw std::runtime_error("Malformed ship count line.");
+        }
+        int shipCount = ParseStrictInt(countParts[1]);
+        if (shipCount < 2 || shipCount > 20)
+        {
+            throw std::runtime_error("Ship count out of valid range.");
+        }
+
+        // 5. Parse each ship and validate coordinates / overlap
+        bool occupied[10][10] = {};
+        bool hasPlayer = false;
+        bool hasEnemy = false;
+
+        for (int i = 0; i < shipCount; ++i)
+        {
+            if (!std::getline(inFile, line))
+            {
+                throw std::runtime_error("Unexpected end of file while reading ships.");
+            }
+
+            auto parts = splitLine(line);
+            if (parts.size() != 7)
+            {
+                throw std::runtime_error("Malformed ship entry.");
+            }
+
+            const std::string& shipClass = parts[0];
+            int teamFlag = ParseStrictInt(parts[1]);
+            const std::string& shipName = parts[2];
+            int x = ParseStrictInt(parts[3]);
+            int y = ParseStrictInt(parts[4]);
+            int hp = ParseStrictInt(parts[5]);
+            int shieldVal = ParseStrictInt(parts[6]);
+
+            if ((teamFlag != 0 && teamFlag != 1) || shipName.empty())
+            {
+                throw std::runtime_error("Invalid ship team or name.");
+            }
+
+            if (!sector.IsValidPosition(x, y) || occupied[y][x])
+            {
+                throw std::runtime_error("Ship coordinate out of bounds or overlapping.");
+            }
+
+            if (hp <= 0 || shieldVal < 0)
+            {
+                throw std::runtime_error("Invalid hull HP or shield value.");
+            }
+
+            bool isPlayerTeam = (teamFlag == 1);
+            Ship* newShip = nullptr;
+
+            // Match your exact subclass constructor signatures here:
+            if (shipClass == "Interceptor")
+            {
+                newShip = new Interceptor(shipName, isPlayerTeam, x, y);
+            }
+            else if (shipClass == "Destroyer")
+            {
+                newShip = new Destroyer(shipName, isPlayerTeam, x, y);
+            }
+            else if (shipClass == "Cruiser")
+            {
+                newShip = new Cruiser(shipName, isPlayerTeam, x, y);
+            }
+            else
+            {
+                throw std::runtime_error("Unknown ship class: " + shipClass);
+            }
+
+            newShip->SetHullHP(hp);
+            newShip->SetShields(shieldVal);
+            loadedShips.push_back(newShip);
+            occupied[y][x] = true;
+
+            if (isPlayerTeam)
+            {
+                hasPlayer = true;
+            }
+            else
+            {
+                hasEnemy = true;
+            }
+        }
+
+        if (!hasPlayer || !hasEnemy)
+        {
+            throw std::runtime_error("Save file must contain both player and enemy ships.");
+        }
+
+        // 6. Commit loaded state only after everything validates cleanly
+        ClearShips();
+        ships = std::move(loadedShips);
+        currentWave = loadedWave;
+        maxWaves = loadedMaxWaves;
+        currentTurn = loadedTurn;
+        enemiesDestroyed = 0;
+        totalDamageDealt = 0;
+        totalDamageTaken = 0;
+        lastMessage = "Saved battle loaded (Wave " + std::to_string(currentWave) +
+            ", Turn " + std::to_string(currentTurn) + ").";
+        SyncGrid();
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        // Clean up any ships allocated before the error
+        for (Ship* ship : loadedShips)
+        {
+            delete ship;
+        }
+        loadedShips.clear();
+
+        std::cout << "\nFailed to load save file (corrupted or invalid data): "
+            << e.what() << "\n";
+        return false;
     }
 }
