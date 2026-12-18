@@ -140,4 +140,19 @@ For Week 4, I plan to decouple input/formatting and pathfinding utilities based 
 
 ### Week 4
 
-My final stand up...
+## Final Project Stand-Up
+
+### Overview
+This week I wrapped up Tactical Fleet Command. I finished Save and Load using a pipe-delimited `TFC_SAVE_V1` format with `try`/`catch` validation, upgraded `SyncGrid()` to wave-specific asteroid fields (Scattered Belt, Twin Ridges, Debris Field) with spawn safety between waves, updated the root `README.md` with an ASCII preview, gameplay screenshot, and Visual Studio `.slnx` build steps, and moved input validation and coordinate formatting into an `InputUtils` namespace. I also polished combat feedback with color-coded `[COMBAT LOG]` lines, detailed shield/hull/mitigation damage reporting, wave-transition screens, and Victory/Defeat battle summaries (`#22`).
+
+### Project Wrap-Up
+While integrating Save/Load and running final Wave 1–3 testing, I caught and fixed three bugs: `RunBattleLoop()` resetting `currentTurn` and `lastMessage` on loaded saves (moved into `StartNewCampaign()`), newly spawned waves getting an immediate ambush turn after a wave clear, and `SyncGrid()` pushing displaced ships toward the enemy side instead of nudging to the nearest open tile. I also updated `ShowHowToPlay()` to match the live symbols (`I/D/C`, `i/d/c`, `#`), verified edge-case inputs and corrupted save files, and documented final changes in `docs/Milestone4.md`.
+
+### Challenges
+Making sure corrupted save files could never leak memory or overwrite an active game took the most care. I solved that by loading into a temporary vector, validating the header, strict integers, bounds, and overlaps, and deleting temporary ships in the `catch` block before committing with `std::move`. Catching subtle wave-transition issues (ambush turns and asteroid nudging) during end-to-end testing also took careful tracing across `SyncGrid()` and `RunBattleLoop()`.
+
+### Biggest Takeaway
+Splitting code into focused modules like `ConsoleColor`, `InputUtils`, `SectorGrid`, `GameManager`, and `Ship` subclasses makes debugging far easier than packing everything into one class. Pairing object-oriented design with defensive input and file validation saved a lot of time.
+
+### Future Development
+Going forward, I would upgrade `MoveEnemyTowardTarget()` to use BFS pathfinding instead of greedy Manhattan distance so enemies navigate around asteroid ridges smarter, add procedural asteroid maps saved directly in the file, support multiple save slots, and migrate raw `Ship*` pointers to `std::unique_ptr`.
