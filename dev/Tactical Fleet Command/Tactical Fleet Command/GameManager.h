@@ -15,6 +15,10 @@ private:
 
     std::vector<Ship*> GetLivingShips(bool playerTeam) const;
 
+    int enemiesDestroyed;
+    int totalDamageDealt;
+    int totalDamageTaken;
+
     void ShowMainMenu();
     void StartNewCampaign();
     void ShowHowToPlay();
